@@ -42,7 +42,7 @@ function staffHome() {
 }
 ACT.fPend = () => { UI.f.bookings = { status: 'Pending' }; };
 ACT.goQ = () => go('queries');
-ACT.approve = async (id, b) => { await doRpc(b, 'setStatus', { id, status: 'Confirmed' }, 'Booking approved'); };
+ACT.approve = async (id, b, e) => { if (e && e.stopPropagation) e.stopPropagation(); if (b && b.dataset.busy) return; if (b) b.dataset.busy = '1'; try { await doRpc(b, 'setStatus', { id, status: 'Confirmed' }, 'Booking approved'); } finally { if (b) delete b.dataset.busy; } };
 ACT.payOk = async (id, b) => { await doRpc(b, 'approvePayment', { id }, 'Payment approved'); };
 ACT.payNo = async id => { const r = prompt('Reason for rejection (optional)'); if (r === null) return; await doRpc(null, 'rejectPayment', { id, reason: r }, 'Payment rejected'); };
 

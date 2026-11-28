@@ -1,3 +1,10 @@
+## 3.26.0
+- AI engine: OpenRouter 402 (credit/limit) no longer fatal - max_tokens auto-shrinks to what the account can afford, backup models tried, and falls back to built-in commands. Default request size cut from 5000 to 1500 tokens.
+- AI assistant now available to staff with `assistant.use` or `assistant.groups` permission.
+- Bookings list/detail: Approve and Voucher buttons no longer overlap or get clipped (CSS override fix in umr.css).
+- Voucher/receipt pages: single reliable "Download PDF" button (browser Save as PDF); nothing auto-prints or auto-downloads on ordinary clicks.
+- Approve button guarded against double clicks; voucher tab opening hardened against popup blockers.
+
 # Changelog
 
 ## 3.24.0

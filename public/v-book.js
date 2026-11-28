@@ -23,8 +23,12 @@ ACT.bmore = () => { bf().lim = (bf().lim || 60) + 100; renderView(); };
 /* ======================= VOUCHERS ======================= */
 async function makeV(bid, kind, sid, extra = {}) {
   const w = window.open('', '_blank');
-  try { const r = await rpc('makeVoucher', { bid, kind, sid, ...extra }); S.rev = -1; if (w) w.location = '/v/' + r.token; else location.href = '/v/' + r.token; toast('Voucher ready'); load().then(renderView); return r; }
-  catch (e) { if (w) w.close(); toast(e.message, true); }
+  try {
+    const r = await rpc('makeVoucher', { bid, kind, sid, ...extra }); S.rev = -1;
+    const url = '/v/' + r.token;
+    if (w && !w.closed) { try { w.opener = null; } catch (e) { /* ignore */ } w.location.replace(url); } else { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+    toast('Voucher ready'); load().then(renderView); return r;
+  } catch (e) { if (w) w.close(); toast(e.message, true); }
 }
 ACT.v1 = id => makeV(id, 'all', '');
 ACT.vk = a => { const [bid, kind, sid] = a.split('|'); makeV(bid, kind, sid || ''); };

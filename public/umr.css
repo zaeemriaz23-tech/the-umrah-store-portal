@@ -377,3 +377,19 @@ details.more>div{padding:0 14px 14px!important}
 .help-card h3{font-size:17px;font-weight:600;letter-spacing:-.025em}.help-card p{margin:6px 0 0;color:var(--k500);max-width:56ch}
 @media(max-width:1000px){.dash-hero{grid-template-columns:1fr}.dh-wallet{min-width:0}.svc-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.dash-hero{padding:22px}.help-card{grid-template-columns:1fr}.help-card>img{height:200px}}
+
+/* ===== v3.26 booking list + detail action fixes (approve / voucher no longer overlap) ===== */
+table.t td.bk-acts{white-space:nowrap;min-width:190px;width:1%;text-align:right;vertical-align:middle}
+.bk-act-wrap{display:inline-flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:nowrap}
+table.t td.bk-acts .btn.sm,.bfoot .btn.sm,.bk-act-wrap .btn.sm{position:static!important;width:auto!important;min-width:0!important;height:32px!important;padding:0 12px!important;margin:0!important;font-size:12px!important;font-weight:600!important;gap:6px!important;display:inline-flex!important;align-items:center;justify-content:center;overflow:visible!important;flex:none;line-height:1;white-space:nowrap;text-indent:0!important}
+table.t td.bk-acts .btn.sm span,.bk-act-wrap .btn.sm span{font-size:12px!important;display:inline!important}
+table.t td.bk-acts .btn svg.i,.bk-act-wrap .btn svg.i{width:14px!important;height:14px!important;margin:0!important;flex:none}
+.bk-act-wrap .bk-approve{background:#0f7a4f!important;border-color:#0f7a4f!important;color:#fff!important}
+.bk-act-wrap .bk-approve:hover{background:#0b6340!important;border-color:#0b6340!important}
+.bk-act-wrap .bk-voucher{background:#fff!important;border:1px solid #d9d6cc!important;color:#1d2b24!important}
+.bk-act-wrap .bk-voucher:hover{background:#f4f2ea!important}
+.bfoot .bk-act-wrap{flex-wrap:wrap}
+.pendbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.pendbar .sp{margin-left:auto;display:inline-flex;gap:8px}
+.acts.no-print{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.acts.no-print .btn{position:relative;flex:none;width:auto}
+.acts .rel{position:relative;display:inline-block}.acts .rel .pop{top:calc(100% + 6px);left:0;right:auto;z-index:80;max-width:92vw}
+@media(max-width:760px){table.t td.bk-acts{min-width:0}.bk-act-wrap{flex-wrap:wrap}}

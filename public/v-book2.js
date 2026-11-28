@@ -68,7 +68,7 @@ function filterBar() {
 
 /* ---------- result views ---------- */
 const bkBox = b => (isStaff() && (canApprove() || can('bookings.edit')) ? `<td><input type="checkbox" data-act="bkSel" data-a="${esc(b.id)}" ${BK.sel.has(b.id) ? 'checked' : ''} aria-label="Select ${esc(b.no)}"></td>` : '');
-const bkActs = b => `${isStaff() && b.status === 'Pending' && canApprove() ? `<button class="btn sm pri" data-act="approve" data-a="${esc(b.id)}" title="Approve booking">${ic('check', 'sm')}Approve</button> ` : ''}${isSup() ? '' : `<button class="btn sm" data-act="v1" data-a="${esc(b.id)}" title="Create voucher in one click">${ic('ticket', 'sm')}Voucher</button>`}`;
+const bkActs = b => `<span class="bk-act-wrap">${isStaff() && b.status === 'Pending' && canApprove() ? `<button type="button" class="btn sm bk-approve" data-act="approve" data-a="${esc(b.id)}" title="Approve booking">${ic('check', 'sm')}<span>Approve</span></button>` : ''}${isSup() ? '' : `<button type="button" class="btn sm bk-voucher" data-act="v1" data-a="${esc(b.id)}" title="Open voucher">${ic('ticket', 'sm')}<span>Voucher</span></button>`}</span>`;
 const bkTravel = b => b.from ? fshort(b.from) + (b.to && b.to !== b.from ? ' → ' + fdate(b.to) : '') : '<span class="faint">-</span>';
 function bkTable(rows, lim) {
   const sel = isStaff() && (canApprove() || can('bookings.edit')), ids = rows.slice(0, lim).map(b => b.id);
