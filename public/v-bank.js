@@ -6,11 +6,11 @@ const bankLines = b => [['Account no.', b.account], ['IBAN', b.iban], ['Wallet n
 const bankText = b => [(b.bank || '') + ' - ' + (b.title || ''), ...bankLines(b).map(x => x[0] + ': ' + x[1]), b.branch ? 'Branch: ' + b.branch : ''].filter(Boolean).join('\n');
 const bankQr = b => b.qr || ((b.iban || b.account || b.wallet || b.raast) ? '/api/qr?text=' + encodeURIComponent(b.iban || b.account || b.wallet || b.raast) : '');
 function bankCardHtml(b, actions = '') {
-  const [c1, c2] = THEME[b.theme] || THEME.green, q = bankQr(b);
-  return `<div class="bkw"><div class="bkc" style="background:linear-gradient(135deg,${c1},${c2})"><div class="tp"><div class="bkh">${BankLogo.html(b, 48)}<div><div class="kd">${esc(BKIND[b.kind] || 'Bank account')}${b.currency && b.currency !== 'PKR' ? ' · ' + esc(b.currency) : ''}${b.active === false ? ' · hidden' : ''}</div><div class="bn">${esc(b.bank || b.title)}</div><div class="tt">${esc(b.title)}${b.branch ? ' · ' + esc(b.branch) : ''}</div></div></div>${q ? `<img class="qr" src="${esc(q)}" alt="QR">` : ''}</div>
-  ${bankLines(b).map(([l, v]) => `<div class="fl"><span>${l}</span><code>${esc(v)}</code><button class="cp" data-act="copyTxt" data-a="${esc(v)}">Copy</button></div>`).join('')}${b.instructions ? `<div class="in">${esc(b.instructions)}</div>` : ''}</div>${actions}</div>`;
+  const [c1, c2] = THEME[b.theme] || THEME.green, q = bankQr(b), cur = b.currency && b.currency !== 'PKR' ? b.currency : '';
+  return `<div class="bkw"><div class="bkc" style="--c1:${c1};--c2:${c2}"><div class="bk-top" style="background:linear-gradient(135deg,${c1},${c2})"><div class="bkh">${BankLogo.html(b, 46)}<div class="bk-id"><div class="kd">${esc(BKIND[b.kind] || 'Bank account')}${b.active === false ? '<span class="bk-off">Hidden</span>' : ''}</div><div class="bn">${esc(b.bank || b.title)}</div></div>${cur ? `<span class="bk-cur">${esc(cur)}</span>` : ''}</div><div class="tt">${esc(b.title)}${b.branch ? ' <i>&middot;</i> ' + esc(b.branch) : ''}</div></div>
+  <div class="bk-body"><div class="bk-fields">${bankLines(b).map(([l, v]) => `<div class="fl"><span>${l}</span><code>${esc(v)}</code><button type="button" class="cp" data-act="copyTxt" data-a="${esc(v)}">Copy</button></div>`).join('')}</div>${b.instructions ? `<div class="in">${esc(b.instructions)}</div>` : ''}${q ? `<div class="bk-qr"><img class="qr" src="${esc(q)}" alt="QR code for ${esc(b.bank || b.title)}" loading="lazy"><span>Scan to read the ${b.iban ? 'IBAN' : 'account number'} on your phone</span></div>` : ''}</div></div>${actions}</div>`;
 }
-ACT.copyTxt = (t, btn) => { const done = () => { if (btn) { const o = btn.textContent; btn.textContent = 'Copied'; btn.classList.add('ok'); setTimeout(() => { btn.textContent = o; btn.classList.remove('ok'); }, 1300); } else toast('Copied'); }; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(done, () => { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); done(); }); };
+ACT.copyTxt = (t, btn) => { const done = () => { if (btn) { const o = btn.textContent; btn.textContent = 'Copied'; btn.classList.add('ok'); setTimeout(() => { btn.textContent = o; btn.classList.remove('ok'); }, 1300); } else toast('Copied'); }; safeCopy(t).then(done, () => { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); done(); }); };
 ACT.copyBank = i => { const b = (S.bank || []).find(x => x.id === i); if (b) ACT.copyTxt(bankText(b)); };
 ACT.waBank = i => { const b = (S.bank || []).find(x => x.id === i); if (b) window.open(waLinkTo('Payment details - ' + (S.company.name || '') + '\n\n' + bankText(b)), '_blank'); };
 ACT.copyPubLink = () => ACT.copyTxt(location.origin + '/bank-accounts');
@@ -42,7 +42,7 @@ const methodFor = b => (b ? (b.kind === 'wallet' ? 'JazzCash / Easypaisa' : b.ki
 const configuredPayMethods = () => [...new Set((((S.payRules || {}).methods) || []).map(x => String(x || '').trim()).filter(Boolean))];
 const owedOf = pid => { if (isAgent()) { const w = S.wallet || {}; return { owed: Math.max(0, w.balance || 0), avail: w.available, name: S.user.name }; } const p = (S.parties || []).find(x => x.id == pid); return p ? { owed: Math.max(0, p.bal || 0), avail: p.kind === 'agent' ? (p.limit || 0) - (p.bal || 0) : null, name: p.name, supplier: p.kind === 'supplier' } : null; };
 function paySummary(pid) {
-  const o = owedOf(pid); if (!o) return '<div class="pysum empty">Select an account to see what is outstanding</div>';
+  const o = owedOf(pid); if (!o) return '<div class="pysum empty">Select an account to see what it owes</div>';
   const neg = o.avail != null && o.avail < 0;
   return `<div class="pysum"><div><small>${o.supplier ? 'We owe supplier' : 'Total outstanding'}</small><b class="${o.owed > 0 ? 'neg' : ''}">${fmt(o.owed)}</b></div>${o.avail != null ? `<div><small>Balance</small><b class="${neg ? 'neg' : ''}">${fmtN(o.avail)}</b></div>` : ''}${o.owed > 0 ? `<button type="button" class="btn sm pri" data-act="pyFull" data-a="${o.owed}">${ic('check', 'sm')}Pay total ${fnum(o.owed)}</button>` : ''}</div>`;
 }
@@ -52,20 +52,22 @@ ACT.payAdd = (pid, btn) => {
   PY.bank = (btn && btn.dataset && btn.dataset.bank) || ''; PY.file = null; PY.currency = pyRate() > 0 ? 'SAR' : 'PKR';
   const reqR = !staff && pr.requireReceipt, reqF = !staff && pr.requireRef, who = isAgent() ? S.user.pid : P0;
   openModal({ title: 'Add payment', wide: true, body: `<div class="pyw">
-  <div class="pyl"><div class="pystep"><span>1</span>Who and how much</div>
+  <div class="pyl"><div class="pystep"><span>1</span><div><b>Who is paying</b><small>${staff ? 'Choose the account, then enter the amount' : 'Enter the amount you transferred'}</small></div></div>
   ${staff ? fld('Account *', `<select id="py-p" data-chg="pyParty">${opts((S.parties || []).filter(p => p.active !== false).map(p => [p.id, p.name + ' (' + (p.kind === 'supplier' ? 'supplier - payment out' : p.kind + ' - receipt') + ')']), P0, 'Select account...')}</select>`) : ''}
   <div id="py-sum">${paySummary(who)}</div>
-  <div class="py-money-row">${fld('Amount *', '<input id="py-a" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0.00" class="pybig" data-inp="pyAmount">')}${fld('Currency', `<select id="py-cur" data-chg="pyCurrency">${opts([['SAR','SAR · Saudi Riyal'],['PKR','PKR · Pakistani Rupee']], PY.currency)}</select>`)}</div><div id="py-cur-note" class="hint py-currency-note">${esc(pyCurrencyNote())}</div>${fld('Payment method *', `<select id="py-m">${opts(paymentMethods, methodFor(banks.find(b => b.id === PY.bank)))}</select>`)}
+  <div class="py-money-row">${fld('Amount *', '<input id="py-a" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0.00" class="pybig" data-inp="pyAmount">')}${fld('Currency', `<select id="py-cur" data-chg="pyCurrency">${opts([['SAR','SAR · Saudi Riyal'],['PKR','PKR · Pakistani Rupee']], PY.currency)}</select>`)}</div>
   ${(pr.quickAmounts || []).length ? `<div class="chips">${pr.quickAmounts.map(n => `<button type="button" class="chip" data-act="pyAmt" data-a="${n}">${esc(CUR && CUR.fmtNative ? CUR.fmtNative(pyNative(n), PY.currency) : 'PKR '+fnum(n))}</button>`).join('')}</div>` : ''}
+  <div id="py-cur-note" class="hint py-currency-note">${esc(pyCurrencyNote())}</div>
   ${fld('Against booking (optional)', `<select id="py-b" data-chg="pyBook">${bookOpts(who)}</select>`)}
   </div>
-  <div class="pyr"><div class="pystep"><span>2</span>Where was it paid</div>
+  <div class="pyr"><div class="pystep"><span>2</span><div><b>Where it was paid</b><small>Pick the account the money went into</small></div></div>
   <div class="bkts" id="py-banks">${banks.map(b => bankTile(b, PY.bank === b.id)).join('')}<button type="button" class="bkt ${PY.bank === '' ? 'on' : ''}" data-act="pyBank" data-a=""><span class="blg" style="width:40px;height:40px;background:#475467;color:#fff;font-size:12px">CASH</span><span><b>Cash / cheque / other</b><small>Paid at the office</small></span><i>${ic('check', 'sm')}</i></button></div>
-  <div class="pystep" style="margin-top:14px"><span>3</span>Proof</div>
+  ${fld('Payment method *', `<select id="py-m">${opts(paymentMethods, methodFor(banks.find(b => b.id === PY.bank)))}</select>`)}
+  <div class="pystep"><span>3</span><div><b>Proof of payment</b><small>${reqR ? 'A receipt is required' : 'A receipt speeds up approval'}</small></div></div>
   <label class="drop" id="py-drop"><input id="py-f" type="file" accept="image/*,.pdf" class="hide" data-chg="pyFile"><span id="py-fn">${ic('upload')}<b>${reqR ? 'Receipt required - ' : ''}Tap to add receipt</b><small>Photo or PDF, max 6 MB</small></span></label>
   ${fld('Reference / transaction ID' + (reqF ? ' *' : ''), '<input id="py-r" placeholder="Optional but speeds up approval">')}
   <details class="more"><summary>More details</summary><div class="g1" style="margin-top:10px"><div class="g1">${fld('Transaction date', `<input id="py-d" type="date" value="${todayISO()}">`)}</div>${fld('Note', '<input id="py-n">')}</div></details></div>
-  </div><p class="hint" style="margin-top:12px">${staff ? 'Recorded by staff - ' + (can('payments.approve') ? 'posts to the ledger immediately.' : 'goes to the approval queue.') : (pr.autoApproveUnder > 0 ? 'Receipts up to ' + fmt(pr.autoApproveUnder) + ' post to your ledger instantly; larger ones after the office approves.' : 'Posted to your ledger as soon as the office approves it.')}</p>`, foot: '<button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn pri" data-act="paySave">Save payment</button>' });
+  </div><p class="hint py-foot">${staff ? 'Recorded by staff - ' + (can('payments.approve') ? 'posts to the ledger immediately.' : 'goes to the approval queue.') : (pr.autoApproveUnder > 0 ? 'Receipts up to ' + fmt(pr.autoApproveUnder) + ' post to your ledger instantly; larger ones after the office approves.' : 'Posted to your ledger as soon as the office approves it.')}</p>`, foot: '<button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn pri" data-act="paySave">Save payment</button>' });
 };
 CHG.pyParty = v => { const b = $('#py-b'); if (b) b.innerHTML = bookOpts(+v); const s = $('#py-sum'); if (s) s.innerHTML = paySummary(+v); };
 CHG.pyBook = v => { const bk = (S.bookings || []).find(x => x.id === v); if (bk && !val('py-a')) $('#py-a').value = pyNative(bSell(bk)).toFixed(PY.currency === 'SAR' ? 2 : 0); };

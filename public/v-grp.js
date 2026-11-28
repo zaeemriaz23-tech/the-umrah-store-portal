@@ -155,7 +155,7 @@ ACT.gDetail = id => {
 };
 ACT.gdTab = a => { const g = (S.groups || []).find(x => x.id === GD.id); if (!g) return; GD.tab = a; const r = $('#gd-root'); if (r) r.innerHTML = gdHtml(g); };
 const gdFile = g => 'manifest-' + g.id;
-ACT.gdCopyM = () => { const g = S.groups.find(x => x.id === GD.id); navigator.clipboard.writeText(['#\tName\tPassport\tDOB\tNationality\tType\tRoom\tBooking', ...gdManifest(g).map((r, n) => [n + 1, r.x.n, r.x.pp, r.x.dob, r.x.nat, r.x.t, r.b.groupRef.room, r.b.no].join('\t'))].join('\n')).then(() => toast('Manifest copied')); };
+ACT.gdCopyM = () => { const g = S.groups.find(x => x.id === GD.id); safeCopy(['#\tName\tPassport\tDOB\tNationality\tType\tRoom\tBooking', ...gdManifest(g).map((r, n) => [n + 1, r.x.n, r.x.pp, r.x.dob, r.x.nat, r.x.t, r.b.groupRef.room, r.b.no].join('\t'))].join('\n')).then(() => toast('Manifest copied')); };
 ACT.gdCsv = () => {
   const g = S.groups.find(x => x.id === GD.id), q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
   const csv = [['No', 'Name', 'Passport', 'DOB', 'Nationality', 'Type', 'Room', 'Booking', 'Status'].map(q).join(','), ...gdManifest(g).map((r, n) => [n + 1, r.x.n, r.x.pp, r.x.dob, r.x.nat, r.x.t, r.b.groupRef.room, r.b.no, r.b.status].map(q).join(','))].join('\r\n');
@@ -176,7 +176,7 @@ ACT.gAir = value => {
   renderView();
 };
 ACT.gClear = () => { UI.f.grp = {}; renderView(); };
-ACT.gCopy = id => navigator.clipboard.writeText(groupText(S.groups.find(g => g.id === id)).replace(/\*/g, '')).then(() => toast('Group details copied'));
+ACT.gCopy = id => safeCopy(groupText(S.groups.find(g => g.id === id)).replace(/\*/g, '')).then(() => toast('Group details copied'));
 ACT.gQuote = id => { UI.calc2 = UI.calc2 || null; UI.calcMode = 'group'; cc().gid = id; cc().pid = ''; go('calculator'); };
 ACT.gBook = a => {
   const [gid, pid, room] = a.split('|'), g = S.groups.find(x => x.id === gid), k = g.pk.find(x => x.id === pid), price = k.p[ROOMS.find(r => r[2] === room)[0]];

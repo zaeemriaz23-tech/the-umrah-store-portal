@@ -50,10 +50,13 @@ app.use((req, res, next) => {
 });
 
 /* ---------- auth ---------- */
+const SESSION_MS = 3650 * 864e5; // ten years: effectively no login timeout
 const cookie = (req, k) => (req.headers.cookie || '').split(';').map(s => s.trim().split('=')).find(x => x[0] === k)?.[1];
 app.use((req, res, next) => {
   const s = db.sessions[cookie(req, 'sid')];
-  if (s && s.exp > Date.now()) { const u = db.users.find(x => x.id === s.uid); if (u && u.active !== false && !u.suspended) req.u = u; }
+  /* Sessions never time out: every request keeps the session alive. Only an explicit sign-out (or a suspended account) ends it. */
+  if (s && s.exp < Date.now() + SESSION_MS / 2) s.exp = Date.now() + SESSION_MS;
+  if (s) { const u = db.users.find(x => x.id === s.uid); if (u && u.active !== false && !u.suspended) req.u = u; }
   next();
 });
 app.use(Maint.guard); // maintenance mode is enforced here, on the server, for every request
@@ -96,9 +99,9 @@ app.post('/api/login', (req, res) => {
   if (req.body.internalOnly && !['admin', 'staff'].includes(u.role)) return res.status(403).json({ error: 'This sign-in page is only for administrators and internal staff.' });
   if (Maint.isOn() && !Maint.allows(u)) return res.status(503).json({ error: Maint.publicInfo().title + '. Only administrators and internal staff can sign in right now. Please try again later.', maintenance: true });
   const sid = crypto.randomBytes(24).toString('hex');
-  const sd = Math.max(1, +db.settings.security.sessionDays || 7); db.sessions[sid] = { uid: u.id, exp: Date.now() + 864e5 * sd };
+  db.sessions[sid] = { uid: u.id, exp: Date.now() + SESSION_MS };
   u.lastLogin = new Date().toISOString(); D.logAct(u, 'login', ''); save();
-  res.cookie('sid', sid, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: 864e5 * sd });
+  res.cookie('sid', sid, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: SESSION_MS });
   res.json({ ok: true, role: u.role });
 });
 app.post('/api/logout', (req, res) => { delete db.sessions[cookie(req, 'sid')]; save(); res.clearCookie('sid'); res.json({ ok: true }); });

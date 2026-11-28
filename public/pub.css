@@ -147,3 +147,52 @@ input,select,textarea,button{font:inherit}
   .group-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:420px){.group-filter-grid{grid-template-columns:1fr}}
+
+/* ===== MONO v5: black / white / one green signal ===== */
+:root{--em9:#050505;--em8:#0a0a0a;--em7:#0a0a0a;--em6:#0a0a0a;--em5:#12c468;--em1:#f1f1ef;--em0:#f7f7f6;--au7:#078a47;--au6:#12c468;--au5:#19e07a;--au3:#b6efd0;--au1:#e8fcf0;--ink:#0a0a0a;--tx:#3a3a37;--mute:#82827d;--line:#e2e2df;--line2:#eaeae7;--bg:#f7f7f6;--green:#078a47;--greenb:#e8fcf0;--r:16px;--sh:0 1px 0 rgba(10,10,10,.03);--sans:'Geist','Inter','Segoe UI',system-ui,sans-serif;--serif:'Geist','Inter','Segoe UI',system-ui,sans-serif;--mono:'Geist Mono',ui-monospace,Menlo,Consolas,monospace}
+body{font-family:var(--sans);font-size:15px;font-style:normal;background:var(--bg)}
+h1,h2,h3{font-family:var(--sans);letter-spacing:-.035em}
+a{color:var(--ink);text-decoration-color:var(--au5);text-underline-offset:3px}
+::selection{background:#19e07a;color:#04210f}
+:focus-visible{outline:2px solid #0a0a0a}
+.hd{background:rgba(5,5,5,.88);border-bottom:1px solid #1d1d1c;backdrop-filter:saturate(1.5) blur(14px)}
+.hd .w.hdi{min-height:62px}
+.lg,.lg b{color:#fff}.lg b{font:600 16px/1.1 var(--sans);letter-spacing:-.02em}.lg small{font:500 9px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:#19e07a}
+.lg img{background:#fff;border-radius:9px;padding:2px}
+.nv a{color:#c8c8c3;font-weight:500;font-size:13.5px;border-radius:8px}.nv a:hover,.nv a[aria-current]{background:rgba(255,255,255,.1);color:#fff}
+.nv a.si{color:#fff;border:1px solid rgba(255,255,255,.28)}.nv a.si:hover{background:rgba(255,255,255,.1)}
+.hd .wa,.wa{background:#19e07a;color:#04210f;border-radius:9px;font-weight:600;font-size:13.5px}.hd .wa:hover,.wa:hover{background:#3df092}
+.hero{position:relative;overflow:hidden;isolation:isolate;padding:84px 0 72px;color:#fff;background:#050505}
+.hero::before{content:"";position:absolute;inset:0;z-index:-2;background:url(/media/photos/makkah-kaaba-night-960.webp) 70% center/cover}
+.hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#050505 28%,rgba(5,5,5,.55) 70%,rgba(5,5,5,.3)),linear-gradient(0deg,#050505,transparent 40%)}
+.hero h1{font:600 clamp(34px,5.6vw,68px)/1 var(--sans);letter-spacing:-.05em;color:#fff;max-width:16ch}
+.hero .lead{color:#b9b9b4;font-size:17px;max-width:56ch;margin-top:16px}
+.hero .chips span,.hero .chips a{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#e4e4e0;border-radius:999px}
+.b{border-radius:11px;font-weight:600}.b.pri{background:#0a0a0a;color:#fff;border-color:#0a0a0a}.b.pri:hover{background:#262624}
+.hero .b.pri{background:#fff;color:#0a0a0a;border-color:#fff}.hero .b.pri:hover{background:#19e07a;border-color:#19e07a}
+.b.wa2,.cta2 .wa2{background:#19e07a;color:#04210f;border-color:#19e07a}
+.cd,.cards>*,.hc,.faq details{border-radius:16px;border-color:var(--line);box-shadow:none}
+.cd:hover,.hc:hover{border-color:#0a0a0a}
+.txt h2,.sec h2{font:600 clamp(24px,3vw,34px) var(--sans);letter-spacing:-.04em}
+.cta2{background:#0a0a0a;color:#fff;border-radius:22px;background-image:radial-gradient(360px 200px at 100% 0,rgba(25,224,122,.25),transparent 70%)}
+.cta2 h2,.cta2 h3{color:#fff}.cta2 p{color:#b9b9b4}
+.ft{position:relative;overflow:hidden;background:#050505;color:#8d8d88;margin-top:60px}
+.ft a,.ft p{color:#8d8d88}.ft a:hover{color:#19e07a}.ft b{color:#fff}
+.ft::after{content:"The Umrah Store";display:block;text-align:center;font:700 clamp(46px,11vw,170px)/.8 var(--sans);letter-spacing:-.06em;color:#0f0f0e;white-space:nowrap;margin:36px -2vw -.1em;user-select:none;pointer-events:none}
+.st,.stars{color:#0a0a0a}
+input,select,textarea{border-radius:10px}
+#lead input:focus,#lead select:focus,#lead textarea:focus{border-color:#0a0a0a;box-shadow:0 0 0 3px rgba(25,224,122,.3)}
+.gc,.gd{border-radius:16px}
+
+/* ===== per-page real photo heroes ===== */
+.hero::before{background-image:url(/media/photos/makkah-kaaba-night-1600.webp)!important;background-size:cover!important;background-position:62% 40%!important}
+.pg-umrah-flights .hero::before{background-image:url(/media/photos/saudia-boeing-777-landing-1600.webp)!important;background-position:50% 45%!important}
+.pg-umrah-hotels .hero::before,.pg-makkah-hotels .hero::before{background-image:url(/media/photos/makkah-clock-tower-city-1600.webp)!important;background-position:50% 30%!important}
+.pg-madinah-hotels .hero::before{background-image:url(/media/photos/madinah-masjid-nabawi-day-1600.webp)!important;background-position:50% 40%!important}
+.pg-umrah-visa .hero::before{background-image:url(/media/photos/madinah-masjid-nabawi-gate-1600.webp)!important;background-position:50% 55%!important}
+.pg-umrah-package-calculator .hero::before{background-image:url(/media/photos/makkah-haram-aerial-1600.webp)!important}
+.pg-umrah-transport-booking .hero::before{background-image:url(/media/photos/fleet-toyota-hiace-van-1600.webp)!important;background-position:50% 60%!important}
+.pg-umrah-offers .hero::before{background-image:url(/media/photos/madinah-aerial-dusk-1600.webp)!important;background-position:50% 55%!important}
+.pg-contact .hero::before{background-image:url(/media/photos/airport-ground-team-1600.webp)!important;background-position:50% 30%!important}
+.pg-umrah-faq .hero::before{background-image:url(/media/photos/madinah-green-dome-pilgrims-1600.webp)!important;background-position:50% 35%!important}
+.hero::after{background:linear-gradient(90deg,rgba(5,5,5,.92) 22%,rgba(5,5,5,.55) 65%,rgba(5,5,5,.25)),linear-gradient(0deg,#050505,transparent 45%)!important}

@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.24.0
+- New black / white / green interface for the CRM, landing page, agent dashboard and public pages, using real Makkah, Madinah, flight and fleet photos.
+- Fleet section lists the five real vehicle types (Sedan, Hi-Staria, GMC, Hiace, Bus).
+- Website chat now has an instant assistant (uses OpenRouter AI when a key is set, built-in answers otherwise). Staff replies take over the chat.
+- Sign-in sessions no longer time out; only an explicit sign-out (or a suspended account) ends a session.
+- Fixed: group package form script collision, public page CSS/JS being mangled by the text cleaner (public bank page Copy buttons), chat widget layout.
+
 ## 3.23.1 — voucher approval clarity and airline logo management
 
 - Forced voucher company name and tagline into separate block rows with print-safe spacing, avoiding browser/font styles that could merge them into one line.
@@ -129,3 +136,7 @@
 - Admin-only Maintenance mode enforced server-side (lib/maintenance.js), stored in the CRM state.
 - New landing page at `/`; the agent workspace (search, sign-up, status) lives at `/portal`.
 - Additive only: no tables or records are dropped or rewritten; a pre-migration backup is taken automatically on first start.
+
+## 3.25.0
+- Fixed Copy link / copy buttons everywhere (works on http, in-app browsers, older browsers)
+- Voucher: reliable Copy link + Download PDF buttons; much larger readable text

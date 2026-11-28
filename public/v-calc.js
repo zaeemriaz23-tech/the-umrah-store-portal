@@ -153,7 +153,7 @@ VIEWS.calculator = {
 };
 ACT.calcMode = m => { UI.calcMode = m; renderView(); };
 ACT.calcReset = () => { if (calcMode() === 'hotel') UI.hc = null; else UI.calc = C0(); renderView(); };
-ACT.calcCopy = () => navigator.clipboard.writeText((UI.calcTxt || '').replace(/\*/g, '')).then(() => toast('Quote copied'));
+ACT.calcCopy = () => safeCopy((UI.calcTxt || '').replace(/\*/g, '')).then(() => toast('Quote copied'));
 ACT.calcPrint = () => {
   const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to print', true);
   const co = S.company || {}; w.document.write(`<!DOCTYPE html><title>Quote</title><body style="font:14px/1.6 system-ui;max-width:640px;margin:30px auto;padding:0 18px"><img src="${logoUrl()}" width="90" alt=""><h2>${esc(co.name || '')}</h2><pre style="white-space:pre-wrap;font:inherit">${esc((UI.calcTxt || '').replace(/\*/g, ''))}</pre><p style="color:#666;font-size:12px">${esc(co.phone || '')} ${esc(co.email || '')}<br>Prices are indicative and subject to availability.</p><script>onload=()=>print()<\/script>`); w.document.close();

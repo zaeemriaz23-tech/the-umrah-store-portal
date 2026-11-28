@@ -43,7 +43,7 @@ INP.trNum = (v, t) => { tc()[t.dataset.k] = Math.max(0, +v || 0); $('#trout').in
 ACT.trStep = a => { const [k, d, min] = a.split('|'), s = tc(); s[k] = Math.max(+min, Math.min(k === 'pax' ? 80 : 20, s[k] + +d)); const v = (inv().tVehicles || []).find(x => x.id === s.vehicleId); if (k === 'pax' && v) s.count = Math.max(1, Math.ceil(s.pax / v.cap)); renderView(); };
 ACT.trVeh = id => { const s = tc(), v = inv().tVehicles.find(x => x.id === id); s.vehicleId = id; if (v) s.count = Math.max(1, Math.ceil(s.pax / v.cap)); renderView(); };
 ACT.trReset = () => { UI.tr = T0(); renderView(); };
-ACT.trCopy = () => navigator.clipboard.writeText((UI.trTxt || '').replace(/\*/g, '')).then(() => toast('Quote copied'));
+ACT.trCopy = () => safeCopy((UI.trTxt || '').replace(/\*/g, '')).then(() => toast('Quote copied'));
 ACT.trBook = () => {
   const c = trCalc(), s = tc(), staff = isStaff(), f = c.pkr ? c.m.total / c.pkr : 1;
   const mk = (title, date, time, pk, dr, amt) => ({ ...SVC_DEF('transport'), type: 'transport', title, qty: 1, sell: Math.round(amt * f), cost: staff ? amt : '', d: { route: c.r.origin + ' → ' + c.r.dest, vehicle: s.count + ' × ' + c.o.vehicle.name, date, time, pickup: pk, drop: dr } });

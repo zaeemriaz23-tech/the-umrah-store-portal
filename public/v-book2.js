@@ -146,4 +146,4 @@ VIEWS.booking.render = function (id) {
     <div class="bs acts"><span>${ic('send', 'sm')}Quick actions</span><div class="row"><button class="btn sm" data-act="bCopy" data-a="${esc(b.no)}">${ic('copy', 'sm')}Copy no.</button><a class="btn sm wa" target="_blank" rel="noopener" href="${wa}">${ic('wa', 'sm')}Share</a>${staff && !can('support.reply') ? '' : `<button class="btn sm" data-act="tkNew" data-a="${esc(b.no)}">${ic('ticket', 'sm')}Raise ticket</button>`}</div>${tks.length ? `<small class="sub">${tks.length} ticket(s): ${tks.slice(0, 3).map(t => `<a href="#/support/${esc(t.id)}"><u>${esc(t.no)}</u></a>`).join(', ')}</small>` : ''}</div></div>`;
   return h.replace('<div class="card"><div class="bhead">', strip + '<div class="card"><div class="bhead">');
 };
-ACT.bCopy = no => { navigator.clipboard.writeText(no).then(() => toast('Booking number copied')); };
+ACT.bCopy = no => { safeCopy(no).then(() => toast('Booking number copied')); };

@@ -1,3 +1,5 @@
+/* Safe clipboard: works on http, in-app browsers and older browsers */
+window.safeCopy = function (text) { text = String(text == null ? '' : text); return new Promise(function (resolve, reject) { var legacy = function () { try { var ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px'; document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, text.length); var ok = document.execCommand('copy'); ta.remove(); ok ? resolve() : reject(new Error('copy failed')); } catch (e) { reject(e); } }; if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(resolve, legacy); else legacy(); }); };
 /* The Umrah Store CRM v3 - core: helpers, icons, api, state, ui, shell, router */
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);

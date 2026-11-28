@@ -169,7 +169,7 @@ ACT.hoMore = async (a, b) => {
 };
 const hotelListText = () => shortItems().map(i => `• ${i.name} (${i.stars || '?'}★${i.rating ? ', ' + i.rating.toFixed(1) : ''}) – ${fmt(i.price)} per room/night, ${fmt(hotelTotal(i))} total`).join('\n');
 const hotelHead = () => { const q = SR().sentQ, n = Math.max(1, diffDays(q.cin, q.cout)); return `Hotels in ${q.city} · ${q.cin} → ${q.cout} (${n} nights) · ${q.adults} guest(s), ${q.rooms || 1} room(s)`; };
-ACT.hoCopyList = () => navigator.clipboard.writeText(hotelHead() + '\n' + hotelListText()).then(() => toast('Shortlist copied'));
+ACT.hoCopyList = () => safeCopy(hotelHead() + '\n' + hotelListText()).then(() => toast('Shortlist copied'));
 ACT.hoQuoteList = () => { const q = SR().sentQ, f = shortItems()[0]; askQuote('hotel', hotelHead() + '\n' + hotelListText(), { kind: 'hotel', hotel: shortItems().map(i => i.name).join(' | '), city: q.city, cin: q.cin, cout: q.cout, pax: q.adults, rooms: q.rooms || 1 }); };
 ACT.hoCompare = () => {
   const L = shortItems(), row = (lbl, f) => `<tr><th>${lbl}</th>${L.map(i => `<td>${f(i)}</td>`).join('')}</tr>`, best = L.reduce((a, i) => (!a || i.price < a.price ? i : a), null);
@@ -227,7 +227,7 @@ function finStep() {
   return `<div class="sx-sum"><div><h3>Your trip summary</h3><p>${esc(q.fromT || q.from)} ⇄ ${esc(q.toT || q.to)} · ${pax} traveller${pax > 1 ? 's' : ''}</p></div><button class="btn sm" data-act="srBackRet">${ic('left', 'sm')}Change return</button></div>${miniOut(f.out, 'Outbound')}${miniOut(f.ret, 'Return')}
   <div class="card cp fin-tot"><div><small>Total per person</small><b>${fmt(f.ret.price)}</b></div><div><small>${pax} traveller${pax > 1 ? 's' : ''}</small><b>${fmt(f.ret.price * pax)}</b></div><div class="row" style="flex-wrap:wrap;justify-content:flex-end;flex:1"><button class="btn" data-act="finCopy">${ic('copy', 'sm')}Copy</button><a class="btn wa" target="_blank" rel="noopener" href="${waLinkTo(flightText(f.out, f.ret))}">${ic('wa', 'sm')}WhatsApp</a><button class="btn" data-act="finQuote">Request quote</button>${isStaff() ? `<button class="btn pri" data-act="finBook">Create booking</button>` : ''}</div></div>`;
 }
-ACT.finCopy = () => { const f = SR().fin; navigator.clipboard.writeText(flightText(f.out, f.ret)).then(() => toast('Trip details copied')); };
+ACT.finCopy = () => { const f = SR().fin; safeCopy(flightText(f.out, f.ret)).then(() => toast('Trip details copied')); };
 ACT.finQuote = () => { const f = SR().fin, q = SR().sentQ; askQuote('flight', flightText(f.out, f.ret), { kind: 'flight', airline: f.out.airline, fno: f.out.nos.join('/'), from: f.out.from, to: f.out.to, date: q.date, ret: q.ret, rfno: f.ret.nos.join('/'), pax: q.adults }); };
 ACT.finBook = () => {
   const f = SR().fin, q = SR().sentQ, i = f.out, r = f.ret, s = SVC_DEF('flight');
