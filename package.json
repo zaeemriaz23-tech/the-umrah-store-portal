@@ -1,6 +1,6 @@
 {
   "name": "umrah-store-crm",
-  "version": "3.26.0",
+  "version": "3.27.0",
   "description": "The Umrah Store - B2B/B2C travel CRM: bookings, vouchers, ledgers, payments, queries, Travelport flight and hotel search",
   "private": true,
   "main": "server.js",

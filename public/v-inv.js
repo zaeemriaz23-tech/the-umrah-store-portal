@@ -68,7 +68,9 @@ ACT.vtSave = async (a, b) => { await doRpc(b, 'saveVisaTiers', { tiers: VT }, 'V
 let TE = null;
 function tabTransport() {
   const I = inv();
-  return `<div class="row sb"><div class="sec" style="margin:0">Vehicles</div><button class="btn sm" data-act="vhEdit" data-a="">${ic('plus', 'sm')}Add vehicle</button></div>${I.tVehicles.map(v => `<div class="card cp irow ${v.active === false ? 'off' : ''}" style="margin-top:8px"><div class="grow"><b>${esc(v.name)}</b> <span class="sub">${v.cap} pax${v.lug ? ' · ' + v.lug + ' bags' : ''}${v.thr != null ? ' · +SAR ' + v.chg + ' per pax above ' + v.thr : ''}</span><div class="sub">${esc(v.desc || '')}</div></div><button class="btn sm" data-act="vhEdit" data-a="${v.id}">${ic('edit', 'sm')}Edit</button><button class="btn sm ghost" data-act="vhDel" data-a="${v.id}">${ic('trash', 'sm')}</button></div>`).join('') || '<div class="card cp mute" style="margin-top:8px">No vehicles yet.</div>'}
+  const rc = I.calc.rateCard, exp = rc && rc.validTill && rc.validTill < todayISO();
+  return `<div class="card cp rc-bar"><div class="row sb" style="flex-wrap:wrap;gap:10px"><div><b>Rate card auto-reader</b><div class="sub">${rc ? esc(rc.title || 'Transport rates') + (rc.supplier ? ' · ' + esc(rc.supplier) : '') + (rc.validTill ? ' · valid till ' + fdate(rc.validTill) : '') + ' · imported ' + fdate(rc.importedAt) + (exp ? ' · <span class="neg">EXPIRED - import the new card</span>' : '') : 'Upload the supplier\'s transport price-list PDF and the vehicles, routes and fares fill themselves in.'}</div></div><button class="btn pri" data-act="rcOpen">${ic('upload', 'sm')}Import rate PDF</button></div></div>
+  <div class="row sb" style="margin-top:18px"><div class="sec" style="margin:0">Vehicles</div><button class="btn sm" data-act="vhEdit" data-a="">${ic('plus', 'sm')}Add vehicle</button></div>${I.tVehicles.map(v => `<div class="card cp irow ${v.active === false ? 'off' : ''}" style="margin-top:8px"><div class="grow"><b>${esc(v.name)}</b> <span class="sub">${v.cap} pax${v.lug ? ' · ' + v.lug + ' bags' : ''}${v.thr != null ? ' · +SAR ' + v.chg + ' per pax above ' + v.thr : ''}</span><div class="sub">${esc(v.desc || '')}</div></div><button class="btn sm" data-act="vhEdit" data-a="${v.id}">${ic('edit', 'sm')}Edit</button><button class="btn sm ghost" data-act="vhDel" data-a="${v.id}">${ic('trash', 'sm')}</button></div>`).join('') || '<div class="card cp mute" style="margin-top:8px">No vehicles yet.</div>'}
   <div class="row sb" style="margin-top:22px"><div class="sec" style="margin:0">Routes</div><button class="btn sm" data-act="rtEdit" data-a="">${ic('plus', 'sm')}Add route</button></div>${I.tRoutes.map(r => `<div class="card cp irow ${r.active === false ? 'off' : ''}" style="margin-top:8px"><div class="grow"><b>${esc(r.origin)} → ${esc(r.dest)}</b> <span class="sub">${esc(TCATS[r.cat] || r.cat)}${r.dur ? ' · ' + esc(r.dur) : ''}${r.km ? ' · ' + r.km + ' km' : ''}</span></div><button class="btn sm" data-act="rtEdit" data-a="${r.id}">${ic('edit', 'sm')}Edit</button><button class="btn sm ghost" data-act="rtDel" data-a="${r.id}">${ic('trash', 'sm')}</button></div>`).join('') || '<div class="card cp mute" style="margin-top:8px">No routes yet.</div>'}
   ${I.tRoutes.length && I.tVehicles.length ? `<div class="sec" style="margin-top:22px">Fare matrix (SAR per vehicle, one way)</div><div class="card cp" style="overflow:auto"><table class="t"><thead><tr><th>Route</th>${I.tVehicles.map(v => `<th>${esc(v.name)}</th>`).join('')}</tr></thead><tbody>${I.tRoutes.map(r => `<tr><td>${esc(r.origin)} → ${esc(r.dest)}</td>${I.tVehicles.map(v => { const p = I.tPrices.find(x => x.rid === r.id && x.vid === v.id); return `<td><input type="number" min="0" value="${p ? p.amt : ''}" placeholder="-" data-chg="fare" data-r="${r.id}" data-v="${v.id}" style="width:90px"></td>`; }).join('')}</tr>`).join('')}</tbody></table><div class="hint" style="margin-top:8px">Empty = that vehicle is not offered on that route. Saves as you type each cell.</div></div>` : ''}`;
 }
@@ -100,3 +102,38 @@ VIEWS.rates = {
 };
 const hotelsCount = () => inv().hotels.length;
 ACT.rTab = t => { UI.rtab = t; VT = null; renderView(); };
+
+
+/* ---- rate-card PDF auto-reader: PDF -> preview (editable) -> one-click import ---- */
+let RCS = null;
+const rcLoad = async () => { if (!window.RateCard) await loadScript('/ratecard.js'); if (!window.pdfjsLib) await loadScript('/vendor/pdf.min.js'); };
+const rcNewVeh = n => !inv().tVehicles.some(v => RateCard.vehKey(v.name) === RateCard.vehKey(n));
+const rcNewRoute = l => { const sp = RateCard.splitRoute(l), k = RateCard.routeKey(sp.origin, sp.dest); return !inv().tRoutes.some(r => RateCard.routeKey(r.origin, r.dest) === k); };
+function rcBody() {
+  if (!RCS) return `<div class="hint" style="margin-bottom:12px">Choose the supplier's transport rate PDF (like "B2B Transport Rates"). You will see every row before anything is saved. Existing vehicles and routes are matched by name; new ones are created.</div>
+  <label class="btn pri">${ic('upload', 'sm')}Choose PDF<input type="file" accept="application/pdf" class="hide" data-chg="rcFile"></label>
+  <div class="sec" style="margin-top:18px">Or paste the table text</div><textarea id="rc-paste" rows="6" placeholder="Route Service Sedan Staria Hi-Ace Coaster GMC Bus&#10;JED APT - MAK HTL 220 240 299 490 370 900"></textarea><div style="margin-top:8px"><button class="btn" data-act="rcText">Read text</button></div>`;
+  const R = RCS, m = R.meta || {}, newV = R.vehicles.filter(rcNewVeh).length, newR = R.rows.filter(r => rcNewRoute(r.label)).length;
+  return `<div class="card cp" style="background:var(--bg)"><b>${esc(m.title || 'Transport rates')}</b> <span class="sub">${m.supplier ? esc(m.supplier) + ' · ' : ''}${m.publish ? 'published ' + fdate(m.publish) + ' · ' : ''}${m.validTill ? 'valid till ' + fdate(m.validTill) : 'no validity date found'} · SAR</span><div class="sub">${R.rows.length} route(s) · ${R.vehicles.length} vehicle(s) · ${newV} new vehicle(s) · ${newR} new route(s)</div></div>
+  ${R.warnings.length ? `<div class="warnbox" style="margin-top:10px"><ul>${R.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}${m.validTill && m.validTill < todayISO() ? '<div class="warnbox" style="margin-top:10px"><ul><li>This rate card has already expired.</li></ul></div>' : ''}
+  <div style="overflow:auto;margin-top:12px"><table class="t"><thead><tr><th>Route</th>${R.vehicles.map(v => `<th>${esc(v)}${rcNewVeh(v) ? ' <i>new</i>' : ''}</th>`).join('')}<th></th></tr></thead><tbody>${R.rows.map((r, i) => `<tr><td><input value="${esc(r.label)}" data-inp="rcL" data-i="${i}" style="min-width:230px">${rcNewRoute(r.label) ? ' <i>new</i>' : ''}</td>${R.vehicles.map((v, j) => `<td><input type="number" min="0" value="${r.fares[j] || ''}" placeholder="${esc(r.flags[j] || '-')}" data-inp="rcN" data-i="${i}" data-j="${j}" style="width:84px"></td>`).join('')}<td><button class="btn sm ghost" data-act="rcRm" data-a="${i}">${ic('x', 'sm')}</button></td></tr>`).join('')}</tbody></table></div>
+  <div class="hint" style="margin-top:6px">Blank cells marked "On booking" / "Per hour" are saved as a route note and are not bookable online. Fix any cell above before importing.</div>
+  <label class="chk" style="margin-top:12px"><input type="checkbox" ${R.sync ? 'checked' : ''} data-chg="rcOpt" data-k="sync">Switch off routes that are not in this rate card</label>
+  ${R.notes.length ? `<label class="chk" style="margin-top:8px"><input type="checkbox" ${R.applyNotes ? 'checked' : ''} data-chg="rcOpt" data-k="applyNotes">Use the card's ${R.notes.length} important notes as the transport quote terms</label>` : ''}`;
+}
+const rcRedraw = () => { const b = $('#modal .mb'); if (b) { const y = b.scrollTop; b.innerHTML = rcBody(); b.scrollTop = y; } const f = $('#modal .mf, #modal .foot'); const ap = $('#rc-apply'); if (ap) ap.disabled = !RCS || !RCS.rows.length; };
+ACT.rcOpen = () => { RCS = null; openModal({ title: 'Import transport rate card', wide: true, body: rcBody(), foot: '<button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn pri" id="rc-apply" data-act="rcApply" disabled>Import rates</button>' }); };
+const rcSet = r => { RCS = { ...r, sync: false, applyNotes: r.notes.length > 0 }; rcRedraw(); toast(r.rows.length ? 'Read ' + r.rows.length + ' routes - check the table, then import.' : 'No rate rows found in that file.', !r.rows.length); };
+CHG.rcFile = async (v, t) => {
+  const f = t.files && t.files[0]; if (!f) return;
+  try { toast('Reading PDF…'); await rcLoad(); rcSet(await RateCard.parsePdfFile(f)); } catch (e) { toast(e.message || 'Could not read that PDF.', true); } finally { t.value = ''; }
+};
+ACT.rcText = async () => { try { await rcLoad(); rcSet(RateCard.parseText(($('#rc-paste') || {}).value || '')); } catch (e) { toast(e.message, true); } };
+INP.rcL = (v, t) => { RCS.rows[+t.dataset.i].label = v; };
+INP.rcN = (v, t) => { RCS.rows[+t.dataset.i].fares[+t.dataset.j] = +v || null; };
+CHG.rcOpt = (v, t) => { RCS[t.dataset.k] = !!v; };
+ACT.rcRm = i => { RCS.rows.splice(+i, 1); rcRedraw(); };
+ACT.rcApply = async (a, b) => {
+  if (!RCS || !RCS.rows.length) return;
+  await doRpc(b, 'importTransportRates', { vehicles: RCS.vehicles, rows: RCS.rows.map(r => ({ label: r.label, fares: r.fares, flags: r.flags })), sync: RCS.sync, applyNotes: RCS.applyNotes, notes: RCS.notes, meta: RCS.meta }, 'Transport rates imported', () => { RCS = null; closeModal(); });
+};

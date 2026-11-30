@@ -1,3 +1,8 @@
+## 3.27.0
+- Transport rate-card auto-reader: Rates & inventory > Transport > Import rate PDF reads the supplier's B2B transport price list (vehicles, routes, SAR fares, "On Booking" / "Per Hour" rows, publish and valid-till dates, important notes), shows every row for checking, then creates/updates vehicles, routes and fares in one click. Re-importing updates in place (abbreviations such as JED APT / MAK HTL match existing full-name routes). Expired cards are flagged.
+- AI assistant (staff with `rates.edit`): read the current inventory, import a rate sheet from pasted text or attached images, set one fare, add/remove vehicles, routes and hotels, bulk-update hotel room rates. Every change is a proposal that needs confirmation.
+- New operations `importTransportRates` and `importHotelRates` (gated by `rates.edit`); new `scripts/ratecard-test.js`.
+
 ## 3.26.0
 - AI engine: OpenRouter 402 (credit/limit) no longer fatal - max_tokens auto-shrinks to what the account can afford, backup models tried, and falls back to built-in commands. Default request size cut from 5000 to 1500 tokens.
 - AI assistant now available to staff with `assistant.use` or `assistant.groups` permission.
