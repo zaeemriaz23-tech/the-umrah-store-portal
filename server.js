@@ -137,7 +137,7 @@ app.post('/api/ratecard/ai', auth, perm('rates.edit'), async (req, res) => {
   try {
     const RA = require('./lib/ratecard-ai'), kind = String(req.body.kind || 'auto');
     if (RA.KINDS.includes(kind) && kind !== 'package') Mod.gateOp('previewRateImport', { type: kind });
-    const out = await RA.extract({ kind, text: req.body.text, images: req.body.images });
+    let capT; const out = await Promise.race([RA.extract({ kind, text: req.body.text, images: req.body.images }), new Promise((_, rej) => { capT = setTimeout(() => rej(Object.assign(new Error('The AI took too long to answer. Please try again, or paste the table text.'), { status: 504 })), 110000); })]).finally(() => clearTimeout(capT));
     PM.audit(req.u, 'ratecard.ai_read', kind, { images: Array.isArray(req.body.images) ? req.body.images.length : 0, chars: String(req.body.text || '').length, rows: out.audit.rows, rejected: out.errors.length }); save();
     res.json(out);
   } catch (e) { res.status(e.status || 502).json({ error: e.message }); }

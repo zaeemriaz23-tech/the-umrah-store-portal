@@ -1,3 +1,8 @@
+## 3.28.1
+- Fix: Rates & inventory > Hotels / Transport > "Import rate PDF / image" no longer stays stuck on "Reading PDF... Please wait". The waiting state is now always cleared once a file, image or pasted text has been read, so the preview and the Import button appear.
+- PDF reading now stops with a clear message after 45 s, the AI fallback after 120 s in the browser and 110 s on the server, instead of waiting forever.
+- New `scripts/ratecard-ui-test.js` regression test (added to `npm test`). Code-only change: no data, schema or settings are touched.
+
 ## 3.28.0
 - Universal Rate Card Auto-Reader: Rates & inventory > Hotels / Visa / Transport > "Import rate PDF / image". One dialog accepts PDF, PNG, JPG, WEBP (drag and drop or file picker) and pasted text. Scanned PDFs and photos are sent (max 4 pages / images, downscaled to ~1600px) to the vision model through the new `POST /api/ratecard/ai`; the AI only produces a preview and never writes.
 - Document type detection (transport / hotel / visa / ziyarat / unknown) with an override in the preview; a transport card with ziyarat rows stays transport.

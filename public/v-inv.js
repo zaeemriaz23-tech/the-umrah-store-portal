@@ -114,6 +114,7 @@ const rcNewVeh = n => !inv().tVehicles.some(v => RateCard.vehKey(v.name) === Rat
 const rcNewRoute = l => { const sp = RateCard.splitRoute(l), k = RateCard.routeKey(sp.origin, sp.dest); return !inv().tRoutes.some(r => RateCard.routeKey(r.origin, r.dest) === k); };
 const rcBlank = hint => ({ phase: 'pick', hint: hint || 'auto', r: null, kind: 'auto', ccy: '', rate: '', unplaced: [], confirmUnplaced: false, confirmUncertain: false, sync: false, applyNotes: false, useHeaderVisa: false, diff: null, diffMsg: '', busy: '', src: null, done: null, showSame: false });
 const rcShow = t => String(t == null ? '' : t);
+const rcWithTimeout = (p, ms, msg) => { let t; return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Error(msg)), ms); })]).finally(() => clearTimeout(t)); };
 
 /* ---------- reading files ---------- */
 async function rcDownscale(file) {
@@ -133,11 +134,16 @@ async function rcPdfImages(file, max = 4) {
   return { images: out, pages: doc.numPages };
 }
 async function rcAi(kind, text, images) {
-  const r = await api('/api/ratecard/ai', { method: 'POST', body: JSON.stringify({ kind: kind || 'auto', text: text || '', images: (images || []).map(d => ({ data: d })) }) });
-  return r;
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 120000);
+  try {
+    return await api('/api/ratecard/ai', { method: 'POST', signal: ac.signal, body: JSON.stringify({ kind: kind || 'auto', text: text || '', images: (images || []).map(d => ({ data: d })) }) });
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw new Error('The AI took too long to read this sheet. Try again, or paste the table text instead.');
+    throw e;
+  } finally { clearTimeout(timer); }
 }
 function rcSet(r, src) {
-  const keepKind = RCS.kind; RCS.r = r; RCS.src = src || RCS.src; RCS.phase = 'preview';
+  const keepKind = RCS.kind; RCS.r = r; RCS.src = src || RCS.src; RCS.phase = 'preview'; RCS.busy = '';
   RCS.ccy = ['SAR', 'USD', 'PKR'].includes(r.currency) ? r.currency : (RCS.ccy || ''); RCS.unplaced = (r.unplaced || []).map(x => ({ ...x }));
   RCS.confirmUnplaced = false; RCS.confirmUncertain = false; RCS.sync = false; RCS.useHeaderVisa = false;
   RCS.applyNotes = (r.notes || []).length > 0 && ['transport', 'ziyarat'].includes(r.type); RCS.kind = keepKind === 'auto' ? 'auto' : r.type;
@@ -170,7 +176,7 @@ async function rcFiles(files) {
     RCS.busy = 'Reading ' + (pdf ? 'PDF' : 'image(s)') + '…'; rcRedraw();
     let src;
     if (pdf) {
-      await rcLoad(true); const pages = await RateCard.readPdf(pdf), plain = pages.map(p => p.items.map(i => i.str).join(' ')).join(' ').replace(/\s+/g, ' ');
+      await rcLoad(true); const pages = await rcWithTimeout(RateCard.readPdf(pdf), 45000, 'Reading the PDF took too long. Try a smaller file or paste the table text.'), plain = pages.map(p => p.items.map(i => i.str).join(' ')).join(' ').replace(/\s+/g, ' ');
       if (plain.length < 40) { RCS.busy = 'Scanned PDF - preparing pages for the AI…'; rcRedraw(); const im = await rcPdfImages(pdf, 4); src = { images: im.images, pdfPages: im.pages }; if (im.pages > 4) toast('Only the first 4 pages of the scanned PDF are read.'); }
       else src = { pages };
     } else { await rcLoad(false); src = { images: await Promise.all(imgs.map(rcDownscale)) }; }
