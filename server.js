@@ -124,11 +124,34 @@ app.post('/api/rpc', auth, (req, res) => {
   try {
     const op = String(req.body.op || ''), f = OPS[op]; if (!f || op.startsWith('_') || !Object.prototype.hasOwnProperty.call(OPS, op)) throw new Error('Unknown operation');
     PM.gate(req.u, op, req.body);
-    Mod.gateOp(op);
+    Mod.gateOp(op, req.body);
     const out = f(req.u, req.body) || {};
     if (AUDITED[op] && isStaff(req.u)) PM.audit(req.u, AUDITED[op], String(req.body.id || req.body.partyId || req.body.login || out.no || out.id || ''), { op, status: req.body.status, amt: req.body.amt, kind: req.body.kind });
     save(); res.json({ ok: true, ...out });
   } catch (e) { res.status(e.status || 400).json({ error: e.message, limit: e.limit, seats: e.seats, dup: e.dup, dupNo: e.dupNo, needForce: e.needForce }); }
+});
+/* ---------- Rate Card Auto-Reader (v3.28): AI fallback (read-only preview) + backup-before-import ---------- */
+app.post('/api/ratecard/ai', auth, perm('rates.edit'), async (req, res) => {
+  if (!isStaff(req.u)) return res.status(403).json({ error: 'You do not have permission to do this' });
+  if (!limit('rcai:' + req.u.id, 12, 6e4)) return res.status(429).json({ error: 'Slow down a little - too many requests.' });
+  try {
+    const RA = require('./lib/ratecard-ai'), kind = String(req.body.kind || 'auto');
+    if (RA.KINDS.includes(kind) && kind !== 'package') Mod.gateOp('previewRateImport', { type: kind });
+    const out = await RA.extract({ kind, text: req.body.text, images: req.body.images });
+    PM.audit(req.u, 'ratecard.ai_read', kind, { images: Array.isArray(req.body.images) ? req.body.images.length : 0, chars: String(req.body.text || '').length, rows: out.audit.rows, rejected: out.errors.length }); save();
+    res.json(out);
+  } catch (e) { res.status(e.status || 502).json({ error: e.message }); }
+});
+app.post('/api/ratecard/prepare', auth, perm('rates.edit'), async (req, res) => {
+  if (!isStaff(req.u)) return res.status(403).json({ error: 'You do not have permission to do this' });
+  try {
+    Mod.gateOp('importRateCard', req.body);
+    let backup;
+    if (D.mysqlEnabled()) { const r = await D.createBackup('Before rate import', 'manual'); backup = { kind: 'mysql', id: r.id }; }
+    else { await D.flushAsync(); backup = { kind: 'json' }; }
+    PM.audit(req.u, 'ratecard.prepare', String(req.body.type || ''), { backup: backup.kind, id: backup.id || null }); save();
+    res.json({ ok: true, backup });
+  } catch (e) { res.status(e.status || 400).json({ error: e.message }); }
 });
 app.get('/api/audit', auth, perm('audit.view'), (req, res) => {
   const q = req.query, from = q.from || '', to = q.to ? q.to + 'T23:59:59.999Z' : '', act = String(q.action || '').toLowerCase(), who = String(q.user || '').toLowerCase(), text = String(q.q || '').toLowerCase();

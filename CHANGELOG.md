@@ -1,3 +1,14 @@
+## 3.28.0
+- Universal Rate Card Auto-Reader: Rates & inventory > Hotels / Visa / Transport > "Import rate PDF / image". One dialog accepts PDF, PNG, JPG, WEBP (drag and drop or file picker) and pasted text. Scanned PDFs and photos are sent (max 4 pages / images, downscaled to ~1600px) to the vision model through the new `POST /api/ratecard/ai`; the AI only produces a preview and never writes.
+- Document type detection (transport / hotel / visa / ziyarat / unknown) with an override in the preview; a transport card with ziyarat rows stays transport.
+- Hotel season-grid reader (Meezab layout: sharing + room rate per date range, Quint prices, N/A cells, year rollover) writes one rate row per season. Other hotel layouts go to the AI fallback.
+- Zero-miss audit: every price-like token is placed or listed under "Unplaced values" (assign / ignore); import is blocked until resolved or confirmed, and the server enforces it. Single digits, decimals, thousands separators, TBA / N/A / On Booking / Per Hour cells, repeated page headers and extra values are handled.
+- Currency detection (SAR / USD / PKR); non-SAR sheets need a SAR rate and are converted - never stored as SAR.
+- Preview diff (new / changed old->new / unchanged), "disable items not in this sheet", quote-terms option, import summary, backup before import (`POST /api/ratecard/prepare`), one-level undo, activity + audit log entries.
+- New ops `previewRateImport`, `importRateCard` (rates.edit) and `undoRateImport` (rates.delete), gated by the Hotels / Visa / Transport service toggles. New AI assistant tool `import_rate_card` (confirm-before-write).
+- Fix: editing a hotel no longer drops meal plan / extra bed / minimum stay on rates (`saveHotel`).
+- New `scripts/ratecard-universal-test.js` with fixtures in `scripts/fixtures/`.
+
 ## 3.27.0
 - Transport rate-card auto-reader: Rates & inventory > Transport > Import rate PDF reads the supplier's B2B transport price list (vehicles, routes, SAR fares, "On Booking" / "Per Hour" rows, publish and valid-till dates, important notes), shows every row for checking, then creates/updates vehicles, routes and fares in one click. Re-importing updates in place (abbreviations such as JED APT / MAK HTL match existing full-name routes). Expired cards are flagged.
 - AI assistant (staff with `rates.edit`): read the current inventory, import a rate sheet from pasted text or attached images, set one fare, add/remove vehicles, routes and hotels, bulk-update hotel room rates. Every change is a proposal that needs confirmation.

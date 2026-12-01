@@ -156,3 +156,14 @@ Tests: `npm test` runs everything. Set `TEST_MYSQL_HOST`, `TEST_MYSQL_USER`, `TE
 ### Custom airline logos for group packages
 
 Only administrators can open **Settings → Airline logos** and upload a PNG, JPG or WebP image against an airline's two-character IATA code (for example `SV`, `PK` or `EK`). The logo is served from the CRM's local brand route and takes priority over the default airline image in group-package cards, departure lists, filters and server-rendered package pages. Replacing or removing the logo refreshes the cache version across those surfaces. Uploaded logo files are stored in `DATA_DIR/brand/airlines/custom/` and mirrored into the existing MySQL `crm_files` table; they are not part of the database-only Cloudflare R2 backup. Keep the existing `DATA_DIR` and `crm_files` table intact during deployment.
+
+
+## Rate Card Auto-Reader (3.28.0)
+**Where:** Rates & inventory > Hotels, Visa or Transport > **Import rate PDF / image**.
+**Accepted:** PDF (text or scanned), PNG, JPG/JPEG, WEBP (up to 15 MB each; up to 4 images) or pasted text. Lists: transport, hotel, visa, ziyarat, package.
+**Preview:** the detected type (change it if wrong - the sheet is re-read), currency (non-SAR needs a SAR rate), validity dates and expiry warning, an editable table, and the audit line *Rows found / price cells captured / unplaced*.
+**Unplaced values:** any price the reader saw but could not place appears in red. Assign it to a row/column or ignore it. Import stays disabled until none are left (or you tick the confirmation); the server checks this too.
+**Diff:** every row is marked New, Changed (old -> new) or Unchanged against the current inventory before you import. Optional: disable items that are not in the sheet; use the sheet notes as quote terms.
+**Import:** a restore point is taken first, then hotels/rooms/rate periods, visa tiers and routes/fares are merged by name (nothing is duplicated; re-importing the same file changes nothing). A summary shows added / updated / disabled / unchanged / skipped.
+**Undo:** "Undo last import" restores hotels, visa tiers, vehicles, routes, fares, validity and terms exactly (one level; needs the delete-rates permission).
+**AI fallback:** if the built-in reader finds no rows, has unplaced values with fewer than 3 rows, or cannot tell the type, the sheet is read by the AI (needs an OpenRouter key; vision model for images). "Read with AI" is always available. AI output is validated (types, dates, amounts; amounts must appear in pasted text) and invalid rows are listed, never silently dropped. Always compare an AI read with the original sheet.
