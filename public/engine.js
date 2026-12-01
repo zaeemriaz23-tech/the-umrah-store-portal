@@ -30,6 +30,15 @@
     const dated = rates.filter(r => (r.start || r.end) && (!r.start || d >= r.start) && (!r.end || d <= r.end)).sort((a, b) => (b.start || '0000-01-01').localeCompare(a.start || '0000-01-01'));
     return dated[0] || rates.find(r => !r.start && !r.end) || null;
   }
+  /** Price of a whole stay, night by night: a stay that crosses a season boundary (e.g. 18-23 Dec over 20 Dec) is charged each night at that night's own rate.
+      Returns { total, avg, nights, label, split } or { missing: 'YYYY-MM-DD' } for the first night with no published rate. */
+  function stayRate(room, cin, cout) {
+    const n = nightsBetween(cin, cout);
+    if (!n) { const r = rateForDate(room, cin); return r ? { total: +r.amt, avg: +r.amt, nights: 0, label: r.label || '', split: false, first: r } : null; }
+    let total = 0; const labels = [];
+    for (let i = 0; i < n; i++) { const d = addDaysISO(String(cin).slice(0, 10), i), r = rateForDate(room, d); if (!r) return { missing: d }; total += +r.amt; if (!labels.includes(r.label || '')) labels.push(r.label || ''); }
+    return { total, avg: Math.round(total / n * 100) / 100, nights: n, label: labels.filter(Boolean).join(' + '), split: labels.length > 1, first: rateForDate(room, cin) };
+  }
   /** Rooms needed as a starting suggestion. */
   function suggestRooms(occupancy, people) {
     const g = (occ(occupancy) || {}).guests;
@@ -50,11 +59,11 @@
     const nights = nightsBetween(sel.cin, sel.cout);
     if (!sel.cin || !sel.cout) issues.push('Set ' + label + ' check-in and check-out dates.');
     else if (nights < 1) issues.push(label + ' check-out must be after check-in.');
-    const rate = rateForDate(room, sel.cin);
-    if (!rate && sel.cin) issues.push(hotel.name + ' has no published rate for those dates - request a manual quote.');
+    const stay = sel.cin ? stayRate(room, sel.cin, sel.cout) : null, rate = stay && !stay.missing ? { amt: stay.avg, label: stay.label, total: stay.total } : null;
+    if (sel.cin && (!stay || stay.missing)) issues.push(hotel.name + ' has no published rate for ' + (stay && stay.missing ? stay.missing : 'those dates') + ' - request a manual quote.');
     const meta = occ(room.occ), per = meta ? meta.guests : null, rooms = Math.max(1, sel.rooms || 1);
     const units = per === null ? people : rooms;
-    const sar = rate && nights > 0 ? rate.amt * nights * units : 0;
+    const sar = rate && nights > 0 ? rate.total * units : 0;
     if (per !== null && rooms * per < people) issues.push(rooms + ' x ' + (meta ? meta.label : room.occ) + ' in ' + label + ' sleeps ' + rooms * per + ', but ' + people + ' need beds.');
     return { city: label, hotelName: hotel.name, hotelId: hotel.id, stars: hotel.stars || 0, dist: hotel.dist || '', roomName: room.name, occupancy: room.occ, nights, rooms, units, perRoom: per, nightly: rate ? rate.amt : null, rateLabel: rate ? rate.label || '' : null, cin: sel.cin, cout: sel.cout, sar: round(sar) };
   }
@@ -135,6 +144,6 @@
   const airColor = code => (AIR[String(code || '').toUpperCase()] || [0, '#126047'])[1];
   const airLogo = code => /^[A-Z0-9]{2}$/i.test(code || '') ? '/brand/airline/' + String(code).toUpperCase() + '.png?v=' + (root.TUS_AIRLINE_LOGO_V || 0) : '';
 
-  const api = { OCC, occ, nightsBetween, addDaysISO, rateForDate, suggestRooms, visaTierFor, priceable, priceStay, priceQuote, withMargin, transportQuote, routeOptions, suggestVehicle, AIR, airName, airColor, airLogo };
+  const api = { OCC, occ, nightsBetween, addDaysISO, rateForDate, stayRate, suggestRooms, visaTierFor, priceable, priceStay, priceQuote, withMargin, transportQuote, routeOptions, suggestVehicle, AIR, airName, airColor, airLogo };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -169,3 +169,10 @@
 ## 3.25.0
 - Fixed Copy link / copy buttons everywhere (works on http, in-app browsers, older browsers)
 - Voucher: reliable Copy link + Download PDF buttons; much larger readable text
+
+## 3.29.0
+- Hotel rates: stays are now priced night by night, so a stay crossing a season boundary (e.g. 18-23 Dec over 20 Dec) uses each night's own rate in the calculator, the booking form and the quote engine. Missing-rate message now names the first uncovered date.
+- Rate card reader: hotel name and street are separated automatically for Makkah/Madinah sheets (no more "name could not be separated" on every row).
+- Rates & inventory > Import rate card: new "Load this rate sheet" button with the verified Meezab Makkah 1448H list (21 hotels, sharing + room rates, 30 Nov 2026 to 06 Feb 2027); works without the AI.
+- Payments: removed the SAR quick-amount chips (SAR 657.89 / 1,315.79 / 3,289.47 / 6,578.95 were PKR 50k/100k/250k/500k divided by the office rate). Default quick amounts are now empty.
+- Every dropdown with 8+ options (agents, customers, suppliers, hotels, accounts) now has a search box, including booking and payment forms.

@@ -56,7 +56,7 @@ ACT.payAdd = (pid, btn) => {
   ${staff ? fld('Account *', `<select id="py-p" data-chg="pyParty">${opts((S.parties || []).filter(p => p.active !== false).map(p => [p.id, p.name + ' (' + (p.kind === 'supplier' ? 'supplier - payment out' : p.kind + ' - receipt') + ')']), P0, 'Select account...')}</select>`) : ''}
   <div id="py-sum">${paySummary(who)}</div>
   <div class="py-money-row">${fld('Amount *', '<input id="py-a" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0.00" class="pybig" data-inp="pyAmount">')}${fld('Currency', `<select id="py-cur" data-chg="pyCurrency">${opts([['SAR','SAR · Saudi Riyal'],['PKR','PKR · Pakistani Rupee']], PY.currency)}</select>`)}</div>
-  ${(pr.quickAmounts || []).length ? `<div class="chips">${pr.quickAmounts.map(n => `<button type="button" class="chip" data-act="pyAmt" data-a="${n}">${esc(CUR && CUR.fmtNative ? CUR.fmtNative(pyNative(n), PY.currency) : 'PKR '+fnum(n))}</button>`).join('')}</div>` : ''}
+  
   <div id="py-cur-note" class="hint py-currency-note">${esc(pyCurrencyNote())}</div>
   ${fld('Against booking (optional)', `<select id="py-b" data-chg="pyBook">${bookOpts(who)}</select>`)}
   </div>

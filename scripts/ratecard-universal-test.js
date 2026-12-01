@@ -66,7 +66,9 @@ async function pure() {
   const daif = mk.hotels.find(h => h.name === 'DAIF AJYAD'); ok(rr(daif, 'Quint room') === '360,360,420' && rr(daif, 'Double / Triple / Quad room') === '320,320,370' && !daif.rooms.some(r => r.occ === 'SHARING'), 'Quint prefix becomes a Quint room rate; no sharing rate');
   const kis = mk.hotels.find(h => /KISWAH/.test(h.name)); ok(!kis.rooms.some(r => r.occ === 'SHARING') && rr(kis, 'Double / Triple / Quad room') === '125,125,170', 'N/A sharing cells create no rate');
   const mt = md.hotels.find(h => h.name === 'TAIF NEBRAS'); ok(mt.city === 'MADINAH' && rr(mt, 'Quint room') === '390,385,570' && rr(mt, 'Double / Triple / Quad room') === '370,360,520' && mt.area === 'BEHIND MASJID - E-GHAMAMA SIDE', 'Madinah Taif Nebras: Quint + room, 3 seasons');
-  ok(mk.hotels.filter(h => h.check).length === 6 && md.hotels.filter(h => h.check).length === 0, 'rows whose name/street boundary cannot be proven are flagged for checking, not guessed (6 in Makkah, 0 in Madinah)');
+  ok(mk.hotels.filter(h => h.check).length === 0 && md.hotels.filter(h => h.check).length === 0, 'known Makkah/Madinah streets are split from hotel names automatically (0 left to check)');
+  const unkSt = RC.parseHotelText('MAKKAH HOTELS 30 NOV TILL 20 DEC\nSHARING DBL-TPL-QD ROOM RATE\nNEW STAR HOTEL SOME UNKNOWN LANE 300 MTR 20 100\nINSTRUCTIONS');
+  ok(unkSt.hotels.length === 1 && unkSt.hotels[0].check === 'name', 'a row whose name/street boundary cannot be proven is still flagged for checking, not guessed');
   ok(mk.visa.length === 1 && mk.visa[0].amt === 550 && mk.visa[0].min === 1 && mk.visa[0].max === 47 && mk.extras.some(e => e.label === 'Only visa' && e.amt === 600), 'header visa rate 550 (1-47 pax) and side prices captured as information');
   const bad = RC.parseAny(FX('meezab-makkah.txt').replace('SNOOD MOWTAN RATE CHANGED IBRAHIM KHALIL ROAD SHUTTLE SERVICE 19 95 17 85 27 125', 'SNOOD MOWTAN RATE CHANGED IBRAHIM KHALIL ROAD SHUTTLE SERVICE 19 95 17 85 27'));
   ok(bad.unplaced.length === 5 && bad.hotels.length === 20 && bad.audit.unplaced === 5, 'hotel: a row with a missing cell is not guessed - its 5 values are listed as unplaced');
@@ -107,7 +109,7 @@ async function server(fx) {
     const empty = await shot();
 
     console.log('Import guards');
-    const mkP = hotelPayload(fx.mk);
+    const mkP = hotelPayload({ ...fx.mk, hotels: fx.mk.hotels.map((h, i) => i === 0 ? { ...h, check: 'name' } : h) });
     let r = await A.rpc('importRateCard', mkP); ok(r.s === 400 && /not confirmed/.test(r.j.error), 'unconfirmed hotel names are refused by the server');
     r = await A.rpc('importRateCard', { ...mkP, currency: 'USD', rateToSar: 0, confirmUncertain: true }); ok(r.s === 400 && /never stored as SAR|worth/.test(r.j.error), 'USD sheet without a SAR rate is refused');
     r = await A.rpc('importRateCard', { ...mkP, currency: '', confirmUncertain: true }); ok(r.s === 400 && /Choose the currency/.test(r.j.error), 'blank currency is refused');

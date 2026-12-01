@@ -224,7 +224,8 @@
       rowsRaw.push({ line: (pending ? pending + ' ' : '') + l, left: clean((pending ? pending + ' ' : '') + left), cells }); pending = '';
     });
     if (pending) warnings.push('Text after the last hotel row was ignored: "' + pending.slice(0, 80) + '"');
-    const knownLoc = new Set();
+    const knownLoc = new Set(['UMM AL-MOUMIN STREET KUDAI / AZIZIA', 'UMM AL-MOUMIN STREET', 'IBRAHIM KHALIL ROAD', 'AJYAD STREET', 'MISFALAH KUBRI', 'AL TAYSIR STREET', 'AL HAJLAH ROAD', 'AL HIJRAH ROAD', 'AL HAJJ ROAD', 'AZIZIA MAKKAH', 'AL AZIZIA', 'KUDAI', 'AL MANSOOR ROAD', 'AL SHOUQIYAH', 'KING FAHAD ROAD', 'AL MARKAZIYA', 'AL MARKAZIAH', 'AL AWALI', 'QIBLATAIN ROAD', 'SALAH AL DIN ROAD', 'ABU BAKR AL SIDDIQ ROAD']); // streets printed in Meezab / supplier hotel sheets: split hotel name from street without guessing
+    knownLoc.forEach(L => L);
     rowsRaw.forEach(r => { const m = /^(.*?)\s+RATE\s+CHANGED\s+(.*?)\s*(SHUTTLE\s+SERVICE|\d{2,4}(?:\s*-\s*\d{2,4})?\s*(?:MTR|METERS?|METRES?|M))$/i.exec(r.left); if (m) knownLoc.add(m[2].toUpperCase()); });
     rowsRaw.forEach(r => {
       tokens += r.cells.length;
@@ -233,7 +234,7 @@
       if (dm) { dist = clean(dm[1]).toUpperCase(); rest = clean(r.left.slice(0, dm.index)); }
       let mk = /^(.*?)\s+RATE\s+CHANGED\s*(.*)$/i.exec(rest);
       if (mk) { name = clean(mk[1]); loc = clean(mk[2]); }
-      else { const kl = [...knownLoc].find(L => rest.toUpperCase().endsWith(' ' + L)); if (kl) { name = clean(rest.slice(0, rest.length - kl.length)); loc = rest.slice(rest.length - kl.length); } else { name = rest; check = true; } }
+      else { const kl = [...knownLoc].sort((a, b) => b.length - a.length).find(L => rest.toUpperCase().endsWith(' ' + L)); if (kl) { name = clean(rest.slice(0, rest.length - kl.length)); loc = rest.slice(rest.length - kl.length); } else { name = rest; check = true; } }
       if (!name) { r.cells.forEach(c => unplaced.push({ line: r.line, token: c, reason: 'Row has no hotel name' })); return; }
       const rooms = [], add = (rn, occ, amt, si) => { let rm = rooms.find(x => x.name === rn); if (!rm) rooms.push(rm = { name: rn, occ, rates: [] }); rm.rates.push({ label: res.seasons[si].label, start: res.seasons[si].start, end: res.seasons[si].end, amt }); };
       res.seasons.forEach((se, i) => {
