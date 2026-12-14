@@ -1,0 +1,44 @@
+/* mobile.css: additive mobile-first hardening. Loaded last; only overrides at small widths, desktop is untouched. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+img,svg,video,canvas,iframe{max-width:100%}
+img,video{height:auto}
+@media (max-width:900px){
+  html,body{max-width:100%;overflow-x:hidden}
+  .card,.tbl-wrap,.table-wrap,.cp{max-width:100%}
+  .card:has(>table),.cp:has(>table),.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table{max-width:100%}
+  pre,code{white-space:pre-wrap;word-break:break-word}
+  .modal,.dialog,[role=dialog]{max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto}
+}
+@media (max-width:640px){
+  /* inputs at 16px stop iOS Safari zooming on focus */
+  input,select,textarea{font-size:16px!important;max-width:100%}
+  button,.btn,.pill,a.pill,[role=button]{min-height:44px;touch-action:manipulation}
+  h1{font-size:clamp(28px,8.5vw,40px)!important;line-height:1.1!important;overflow-wrap:anywhere}
+  h2{font-size:clamp(22px,6.5vw,30px)!important;overflow-wrap:anywhere}
+  .lead{font-size:15px!important}
+  /* upcoming group departures */
+  .dephead,.phead{flex-direction:column;align-items:flex-start;gap:12px;margin-bottom:18px}
+  .dephead .pill,.phead .pill{align-self:stretch;text-align:center;justify-content:center}
+  .depgrid{grid-template-columns:1fr!important;gap:10px}
+  .dep{padding:16px!important;min-width:0}
+  .deph{flex-wrap:wrap}
+  .deph b{overflow-wrap:anywhere}
+  .depd{font-size:17px!important;overflow-wrap:anywhere}
+  .depf{flex-wrap:wrap;gap:8px}
+  .ptrack{grid-auto-columns:minmax(260px,86vw)!important}
+  /* keep floating chat button clear of the home indicator and page content */
+  #chatbtn,.chat-fab,.chatfab{bottom:calc(14px + env(safe-area-inset-bottom,0px))!important;right:14px!important}
+  body{padding-bottom:env(safe-area-inset-bottom,0px)}
+}
+@media (min-width:641px) and (max-width:900px){
+  .depgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media (max-width:380px){
+  .depgrid{gap:8px}
+  .dep{padding:14px!important}
+  .depd{font-size:15px!important}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}

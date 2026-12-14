@@ -1,6 +1,6 @@
 /* Live flight & hotel search (Travelport) and the query desk */
 'use strict';
-const SR = () => UI.sr || (UI.sr = { tab: 'flights', f: { trip: 'return', from: 'LHE', fromT: 'Lahore (LHE)', to: '', toT: '', date: '', ret: '', adults: 1, children: 0, infants: 0, cls: '1', direct: false }, h: { city: 'Makkah', cin: '', cout: '', adults: 2, children: 0, rooms: 1, near: true, stars: '', free: false }, short: [], pick: null, retRes: null, fin: null, res: null, err: '', loading: false, fa: [], stops: '', fn: '', sort: 'best', tb: [], maxp: 0, hs: [], hsort: '', hr: 0, hfree: false, hmax: 0, pax: false });
+const SR = () => UI.sr || (UI.sr = { tab: 'hotels', f: { trip: 'return', from: 'LHE', fromT: 'Lahore (LHE)', to: '', toT: '', date: '', ret: '', adults: 1, children: 0, infants: 0, cls: '1', direct: false }, h: { city: 'Makkah', cin: '', cout: '', adults: 2, children: 0, rooms: 1, near: true, stars: '', free: false }, short: [], pick: null, retRes: null, fin: null, res: null, err: '', loading: false, fa: [], stops: '', fn: '', sort: 'best', tb: [], maxp: 0, hs: [], hsort: '', hr: 0, hfree: false, hmax: 0, pax: false });
 const mins = m => Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm';
 const hm = s => String(s || '').slice(-5);
 const CABIN = { 1: 'Economy', 2: 'Premium economy', 3: 'Business', 4: 'First' };
@@ -42,7 +42,7 @@ const dateCell = (lbl, g, k, id, min, off) => { const o = SR()[g]; return `<labe
 const ROUTES = [['LHE', 'Lahore', 'JED', 'Jeddah'], ['KHI', 'Karachi', 'JED', 'Jeddah'], ['ISB', 'Islamabad', 'MED', 'Madinah'], ['LHE', 'Lahore', 'MED', 'Madinah'], ['LHE', 'Lahore', 'DXB', 'Dubai'], ['KHI', 'Karachi', 'DXB', 'Dubai'], ['ISB', 'Islamabad', 'LHR', 'London']];
 function searchBar() {
   const s = SR(), f = s.f, h = s.h, fl = s.tab === 'flights', t = todayISO();
-  return `<div class="sx"><div class="sx-tabs"><button class="${fl ? 'on' : ''}" data-act="srTab" data-a="flights">${ic('plane', 'sm')} Flights</button><button class="${!fl ? 'on' : ''}" data-act="srTab" data-a="hotels">${ic('hotel', 'sm')} Hotels</button></div>
+  return `<div class="sx"><div class="sx-tabs"><button class="${!fl ? 'on' : ''}" data-act="srTab" data-a="hotels">${ic('hotel', 'sm')} Hotels</button></div>
   <h2 class="sx-h">${fl ? 'Search live flights, one simple search' : 'Find the right stay near the Haram'}</h2>
   ${fl ? `<div class="sx-opts"><div class="seg"><button class="${f.trip === 'return' ? 'on' : ''}" data-act="srTrip" data-a="return">Return</button><button class="${f.trip === 'one' ? 'on' : ''}" data-act="srTrip" data-a="one">One way</button></div>
   <label class="sx-ck"><input type="checkbox" ${f.direct ? 'checked' : ''} data-chg="srDirect"><i></i>Direct flights only</label></div>

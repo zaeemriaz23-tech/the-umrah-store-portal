@@ -8,7 +8,17 @@
 
   /* ---------- enquiry dialog ---------- */
   const dlg = $('#lead'); let leadCtx = null;
+  let signedIn = null;
+  const whoami = () => signedIn !== null ? Promise.resolve(signedIn) : fetch('/api/portal/me', { credentials: 'same-origin' }).then(r => r.json()).then(j => (signedIn = !!(j && j.user))).catch(() => false);
+  function needLogin() {
+    let d = document.getElementById('needlogin');
+    if (!d) { d = document.createElement('dialog'); d.id = 'needlogin'; d.innerHTML = '<form method="dialog"><h2>Sign in to continue</h2><p class="mut">Enquiries and bookings are available to signed-in travel agents. Sign in, or apply for a partner account.</p><div class="ac"><a class="b pri" href="/?login=1">Sign in</a><a class="b" href="/#/signup">Apply as a travel agent</a><button class="b" value="x">Close</button></div></form>'; document.body.appendChild(d); }
+    d.showModal ? d.showModal() : d.setAttribute('open', '');
+  }
   function openLead(kind, summary, ref) {
+    whoami().then(ok => ok ? openLeadForm(kind, summary, ref) : needLogin());
+  }
+  function openLeadForm(kind, summary, ref) {
     if (!dlg) return; leadCtx = { kind, summary, ref }; $('#leadsum').textContent = summary; $('#leaderr').textContent = '';
     $('#leadgo').disabled = false; $('#leadgo').textContent = 'Send enquiry'; dlg.showModal ? dlg.showModal() : dlg.setAttribute('open', '');
   }

@@ -1,4 +1,5 @@
 'use strict';
+process.env.ENABLE_FLIGHTS = '1'; // this suite checks module toggling in general, so keep the flights module available
 /* Brand filter, service modules and Meezab seat sync, against a mock supplier CRM. Run: node scripts/seatsync-test.js */
 const http = require('http'); const fs = require('fs'); const os = require('os'); const path = require('path');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ss-'));

@@ -9,7 +9,7 @@ git remote add origin https://github.com/zaeemriaz23-tech/the-umrah-store-portal
 git fetch origin || goto :err
 git reset origin/main || goto :err
 git add -A
-git commit -m "v3.30.0: fast mobile loading, new logos, fixes" || echo Nothing new to commit
+git commit -m "v3.31.0: hotels only (flights off), listed-hotel search, enquiries and chat need login, mobile fixes" || echo Nothing new to commit
 git push origin HEAD:main || goto :err
 echo.
 echo DONE - pushed. Wait for your host to redeploy, then press Ctrl+F5 in the browser.

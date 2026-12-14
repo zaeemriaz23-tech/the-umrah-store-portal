@@ -47,9 +47,9 @@ const iso = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.to
 
   console.log('Live chat');
   const V = new C(); ok((await V.get('/api/chat/status')).j.online === false, 'visitors see "offline" while no staff are connected');
-  ok((await V.post('/api/chat/start', { name: 'A', message: 'hi' })).s === 400 && (await V.post('/api/chat/start', { name: 'Ali Khan', message: '  ' })).s === 400 && (await V.post('/api/chat/start', { name: 'Ali Khan', message: 'hi', email: 'bad' })).s === 400, 'start validates name, message and email');
+  ok((await A.post('/api/chat/start', { name: 'A', message: 'hi' })).s === 400 && (await A.post('/api/chat/start', { name: 'Ali Khan', message: '  ' })).s === 400 && (await A.post('/api/chat/start', { name: 'Ali Khan', message: 'hi', email: 'bad' })).s === 400, 'start validates name, message and email');
   const mailsBefore = mails.length;
-  const s1 = (await V.post('/api/chat/start', { name: 'Ali Khan', phone: '0300 1234567', message: 'Need a 14 night Umrah package', page: '/umrah-group-packages' })).j;
+  const s1 = (await A.post('/api/chat/start', { name: 'Ali Khan', phone: '0300 1234567', message: 'Need a 14 night Umrah package', page: '/umrah-group-packages' })).j;
   ok(s1.id && s1.token && s1.messages.length === 2 && /offline/i.test(s1.messages[1].text), 'visitor starts a chat and gets an offline notice');
   ok(await wait(() => mails.length > mailsBefore), 'team is emailed about the new chat'); const cm = mails[mails.length - 1]; ok(cm.to.includes('team@mock.test') && cm.to.includes('owner@mock.test') && /New live chat from Ali Khan/.test(cm.raw), 'email goes to every configured recipient');
   ok((await V.get('/api/chat/' + s1.id + '/messages?token=wrong')).s === 404 && (await V.get('/api/chat/' + s1.id + '/stream')).s === 404, 'a wrong token cannot read the conversation');
@@ -74,7 +74,7 @@ const iso = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.to
   ok(visStream.ev.some(e => e.e === 'closed'), 'the visitor is told the chat was closed');
   staffStream.close(); visStream.close();
   ok((await A.req('DELETE', '/api/chat-admin/' + s1.id)).s === 200 && (await A.get('/api/chat-admin/list')).j.items.length === 0, 'admin can delete a conversation and its history');
-  let lim = 0; for (let i = 0; i < 8; i++) lim = (await new C().post('/api/chat/start', { name: 'Spam Bot', message: 'x' })).s; ok(lim === 429, 'chat starts are rate limited');
+  let lim = 0; for (let i = 0; i < 8; i++) lim = (await A.post('/api/chat/start', { name: 'Spam Bot', message: 'x' })).s; ok(lim === 429, 'chat starts are rate limited');
   ok(/EventSource/.test((await V.get('/chat.js')).j) && (await V.get('/')).j.includes('/chat.js') && (await V.get('/umrah-offers')).j.includes('/chat.js'), 'the widget is loaded on the landing page and public pages');
 
   console.log('Promotions');
@@ -92,7 +92,8 @@ const iso = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.to
   const page = (await V.get('/umrah-offers')).j; ok(/14-night Umrah from Lahore/.test(page) && /"@type":"Offer"/.test(page) && /PKR 285,000/.test(page) && /rel="canonical"/.test(page) && !/Future deal|Hidden deal/.test(page), 'the offers page is server-rendered with Offer structured data and only live offers');
   ok(/umrah-offers/.test((await V.get('/sitemap.xml')).j), 'the offers page is in the sitemap');
   const home = (await V.get('/')).j; ok(/<title>/.test(home) && /application\/ld\+json/.test(home) && /og:image/.test(home), 'landing page keeps its meta tags and structured data');
-  const lead = await V.post('/api/public/lead', { kind: 'offer', name: 'Sara', phone: '0321 5551234', summary: '14-night Umrah from Lahore', ref: 'x' }); ok(lead.j.ok, 'an enquiry from an offer is accepted');
+  ok((await V.post('/api/public/lead', { kind: 'offer', name: 'Guest', phone: '0300 0000000', summary: 'x' })).s === 401 && (await new C().post('/api/chat/start', { name: 'Guest User', message: 'hello there' })).s === 401, 'guests cannot send enquiries or start a chat until they sign in');
+  const lead = await A.post('/api/public/lead', { kind: 'offer', name: 'Sara', phone: '0321 5551234', summary: '14-night Umrah from Lahore', ref: 'x' }); ok(lead.j.ok, 'an enquiry from an offer is accepted');
   ok(await wait(() => mails.some(x => /Website enquiry/.test(x.raw))), 'the enquiry is emailed to the team (lead.new route)');
   const logo = await fetch(B + '/brand/airline/ZZ.png'); ok(logo.status === 200 && /svg|png/.test(logo.headers.get('content-type')), 'airline logos never 404 (generated badge when the logo file is unavailable)');
   ok((await V.get('/healthz')).j.ok === true, 'health check');

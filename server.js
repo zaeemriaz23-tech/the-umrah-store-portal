@@ -64,6 +64,7 @@ const auth = (req, res, next) => (req.u ? next() : res.status(401).json({ error:
 const perm = (...ks) => (req, res, next) => (req.u && PM.canAny(req.u, ks) ? next() : res.status(req.u ? 403 : 401).json({ error: req.u ? 'You do not have permission to do this' : 'Login required' }));
 const bucket = new Map();
 const limit = (key, max, ms) => { const t = (bucket.get(key) || []).filter(x => Date.now() - x < ms); if (t.length >= max) return false; t.push(Date.now()); bucket.set(key, t); return true; };
+setInterval(() => { const n = Date.now(); for (const [k, v] of bucket) if (!v.length || n - v[v.length - 1] > 36e5) bucket.delete(k); }, 6e5).unref();
 setInterval(() => { for (const [k, v] of bucket) if (!v.some(x => Date.now() - x < 36e5)) bucket.delete(k); }, 6e5).unref();
 
 /* ---------- request watchdog: never leave a browser hanging, and log what was slow ---------- */
@@ -371,7 +372,7 @@ app.get('/api/search/flights/multi', auth, searchGate('flights'), multiFlightRun
 app.get('/api/search/flights/return', auth, searchGate('flights'), searchRun('flights', 'flightReturn', q => { flightCheck(q); if (!q.token) bad('Choose an outbound flight first'); if (!q.ret) bad('A return date is needed'); }));
 app.get('/api/search/hotels/detail', auth, searchGate('hotels'), searchRun('hotels', 'hotelDetail', q => { hotelCheck(q); if (!q.token) bad('Choose a hotel first'); }));
 app.get('/api/search/flights', auth, searchGate('flights'), searchRun('flights', 'flights', flightCheck));
-app.get('/api/search/hotels', auth, searchGate('hotels'), searchRun('hotels', 'hotels', hotelCheck));
+app.get('/api/search/hotels', auth, searchGate('hotels'), (req, res) => { try { const q = { ...req.query }; hotelCheck(q); res.set('Cache-Control', 'no-store').json(require('./lib/listed-hotels').search(q)); } catch (e) { res.status(e.status || 400).json({ error: e.message }); } });
 
 
 /* ---------- Travelport live flight booking ---------- */
@@ -556,6 +557,7 @@ app.get('/manifest.webmanifest', (req, res) => res.type('application/manifest+js
 app.get('/favicon.ico', (req, res) => res.set('Cache-Control', 'public, max-age=604800').sendFile(path.join(PUB, 'brand', 'favicon.ico')));
 app.get('/api/public/inventory', (req, res) => res.set('Cache-Control', 'public, max-age=60').json(Brand.cleanDeep(Inv.publicSnapshot())));
 app.post('/api/public/lead', (req, res) => {
+  if (!req.u) return res.status(401).json({ error: 'Please sign in to send an enquiry.', login: true });
   if (!limit('lead:' + req.ip, 6, 36e5)) return res.status(429).json({ error: 'Too many requests. Please call us instead.' });
   if (req.body.website) return res.json({ ok: true }); // honeypot
   try { const r = Inv.publicLead(req.body || {}); save(); res.json({ ok: true, ...r }); } catch (e) { res.status(400).json({ error: e.message }); }

@@ -1,3 +1,15 @@
+## 3.31.0
+- Flights are switched off everywhere for now: portal menu, home page, search, public /umrah-flights page, sitemap, CRM search and the flight API endpoints. Nothing is deleted. To bring flights back, set the environment variable ENABLE_FLIGHTS=1 and restart.
+- Hotels only: the portal hotel search now lists the hotels already set up in the CRM (active hotels with room rates), priced from your own rate periods for the chosen dates. City names like Mecca / Medina also work.
+- Login required: guests can browse, but cannot send an enquiry (/api/public/lead) or start a live chat until signed in. Public pages show a "Sign in to continue" box instead of the enquiry form. Hotel search and "Request quote" already required login.
+- Page titles and descriptions no longer mention flights.
+
+## 3.30.1
+- Fixed: "Upcoming group departures" cards on the home page showed white text on a cream background (airline, dates and route were invisible). Colours are now set explicitly.
+- Fixed: package.json and package-lock.json disagreed on mysql2, which breaks `npm ci` (CI and Docker). Both now require ^3.24.6.
+- Added: public/mobile.css, an additive mobile layer (single-column departures on phones, 16px inputs to stop iOS zoom, 44px tap targets, no sideways scroll, safe-area padding, reduced-motion support).
+- Security/stability: the in-memory login rate-limit table is now pruned so it cannot grow without bound.
+
 ## 3.30.0
 - Fix (mobile, big): the CRM app (`/app`) no longer stays blank when Google Fonts is slow or blocked. It used to wait for the browser `load` event (which waits for fonts and images) before starting, so packages, bookings and every other page looked empty on slow phone connections. It now starts as soon as the page is ready (tested: 21 s -> 2.5 s with the font host hanging, throttled mobile network).
 - All Google Font loads (app, agent portal, public pages, bank page, maintenance page) are now non-blocking, and the two CSS `@import` font loads were moved to non-blocking links. Text shows at once in the fallback font and switches when the font arrives.
