@@ -1,5 +1,6 @@
 @echo off
-REM Double-click or run inside this project folder. Pushes the hotel rate fix to GitHub (normal push, no force, no data touched).
+REM One-click safe push. Double-click it inside this project folder.
+REM Normal push only (no force): GitHub history and your live data (MySQL / DATA_DIR, never stored in git) are never touched.
 cd /d "%~dp0"
 if not exist .git git init
 git config core.autocrlf false
@@ -8,7 +9,7 @@ git remote add origin https://github.com/zaeemriaz23-tech/the-umrah-store-portal
 git fetch origin || goto :err
 git reset origin/main || goto :err
 git add -A
-git commit -m "Hotel rate system fixes, searchable agent lists, remove fake SAR quick amounts (3.29.0)"
+git commit -m "v3.30.0: fast mobile loading, new logos, fixes" || echo Nothing new to commit
 git push origin HEAD:main || goto :err
 echo.
 echo DONE - pushed. Wait for your host to redeploy, then press Ctrl+F5 in the browser.

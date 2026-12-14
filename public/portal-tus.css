@@ -1,5 +1,4 @@
 /* The Umrah Store v5 - public landing + agent sign-in: same identity as the CRM (Zamzam), loaded after portal.css */
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap');
 :root{--navy:#08211d;--navy2:#0d4a40;--blue:#0f6a5c;--blue2:#0d4a40;--blue-soft:#eef7f4;--sky:#3aa88f;--ink:#0d1c19;--tx:#2b3d38;--bg:#f2f5f3;--font:'Hanken Grotesk','Plus Jakarta Sans',system-ui,sans-serif;--disp:'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;--sand:#c8962f;--sand-l:#efd9a4}
 body{font-family:var(--font)}
 h1,h2,h3,.hero h1{font-family:var(--disp)}

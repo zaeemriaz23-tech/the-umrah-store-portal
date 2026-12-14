@@ -185,7 +185,7 @@ app.get('/brand/logo', (req, res) => {
   res.set({ 'Cache-Control': 'public, max-age=86400', Vary: 'Accept' });
   if (f) return res.sendFile(path.join(DATA, 'brand', f));
   const webp = /image\/webp/.test(req.headers.accept || '');
-  res.sendFile(path.join(PUB, 'brand', webp ? (req.query.s === 'lg' ? 'logo-640.webp' : 'logo-320.webp') : 'logo-320.png'));
+  const full = req.query.s === 'full'; res.sendFile(path.join(PUB, 'brand', full ? (webp ? (req.query.r === '2' ? 'logo-full-2x.webp' : 'logo-full.webp') : 'logo-full.png') : webp ? (req.query.s === 'lg' ? 'logo-640.webp' : 'logo-320.webp') : 'logo-320.png'));
 });
 /* Airline logos: fetched once from a public logo CDN, cached on the persistent disk, then served locally. Unknown codes -> 404 and the UI shows a coloured code badge. */
 const AIRDIR = path.join(DATA, 'brand', 'airlines'); fs.mkdirSync(AIRDIR, { recursive: true });
@@ -571,11 +571,34 @@ const shellPage = (render, rawName) => (req, res) => {
   if (!out) return res.status(503).set('Cache-Control', 'no-store').send(R.infoPage('Please try again', 'The page is not available right now.', false));
   res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', Vary: 'Accept-Encoding' }).send(out);
 };
+/* One script bundle for the CRM shell: ~30 separate script requests become one cached, compressed file (a big win on slow mobile networks).
+   Built from the script tags in public/index.html at first use; any problem falls back to the original separate scripts. */
+let APP_BUNDLE = null;
+const buildBundle = html => {
+  if (APP_BUNDLE !== null) return APP_BUNDLE;
+  try {
+    const tags = [...html.matchAll(/<script\s+src="(\/[^"?]+\.js)(?:\?[^"]*)?"\s*><\/script>\s*/g)].filter(m => !/vendor\//.test(m[1]));
+    if (tags.length < 5) return (APP_BUNDLE = false);
+    const parts = tags.map(m => '/* ' + m[1] + ' */\n' + fs.readFileSync(path.join(PUB, m[1]), 'utf8') + '\n;\n');
+    const code = parts.join(''); new Function(code); // must compile as ONE script, otherwise keep the separate files
+    APP_BUNDLE = { code, hash: require('crypto').createHash('sha1').update(code).digest('hex').slice(0, 10), tags: tags.map(m => m[0]) };
+  } catch (e) { console.error('Script bundle disabled, serving separate scripts:', e.message); APP_BUNDLE = false; }
+  return APP_BUNDLE;
+};
+const useBundle = html => {
+  const b = buildBundle(html); if (!b) return html;
+  let first = true;
+  return html.replace(/<script\s+src="(\/[^"?]+\.js)(?:\?[^"]*)?"\s*><\/script>\s*/g, (m, src) => { if (/vendor\//.test(src)) return m; if (!first) return ''; first = false; return '<script src="/app.bundle.js?v=' + b.hash + '"></script>\n'; });
+};
+app.get('/app.bundle.js', (req, res) => {
+  const b = buildBundle(INDEX_RAW); if (!b) return res.sendStatus(404);
+  res.set({ 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': req.query.v === b.hash ? 'public, max-age=31536000, immutable' : 'no-cache', ETag: '"' + b.hash + '"' }).send(b.code);
+});
 /* Public home and sign-in: keep the established portal experience and its existing login modal. */
 app.get(['/', '/index.html'], shellPage(SEO.portalHtml, 'portal'));
 app.get(['/login', '/login/'], (req, res) => res.redirect(302, '/?login=1'));
 app.get(['/portal', '/portal/'], shellPage((req, raw) => SEO.portalHtml(req, raw).replace(/<meta name="robots"[^>]*>/, '<meta name="robots" content="noindex,follow">'), 'portal'));
-app.get(['/app', '/app/'], shellPage((req, raw) => { const h = SEO.indexHtml(req, raw), b = Maint.bannerHtml(); return b ? h.replace(/<body[^>]*>/, m => m + b) : h; }, 'app'));
+app.get(['/app', '/app/'], shellPage((req, raw) => { const h = useBundle(SEO.indexHtml(req, raw)), b = Maint.bannerHtml(); return b ? h.replace(/<body[^>]*>/, m => m + b) : h; }, 'app'));
 app.get(['/admin-login', '/admin-login/'], (req, res) => {
   if (req.u && ['admin', 'staff'].includes(req.u.role)) return res.redirect(302, '/app');
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Administrator sign in · The Umrah Store</title><style>

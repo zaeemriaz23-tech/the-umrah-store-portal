@@ -3,7 +3,6 @@
    Loaded LAST on the CRM / agent app. Replaces the visual language (tokens, shell, surfaces, controls) and adds the
    styles for the Services & sync console and the bank accounts workspace. No markup or behaviour is changed here.
    ===================================================================================================== */
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap');
 :root{
   --z900:#08211d;--z800:#0b2f29;--z700:#0d4a40;--z600:#0f6a5c;--z500:#14876f;--z400:#3aa88f;--z300:#8fd0bf;--z200:#c6e8de;--z100:#e3f4ee;--z50:#f1faf7;
   --sand:#c8962f;--sand-d:#9a7019;--sand-l:#efd9a4;--sand-50:#fbf5e4;

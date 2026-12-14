@@ -1,3 +1,12 @@
+## 3.30.0
+- Fix (mobile, big): the CRM app (`/app`) no longer stays blank when Google Fonts is slow or blocked. It used to wait for the browser `load` event (which waits for fonts and images) before starting, so packages, bookings and every other page looked empty on slow phone connections. It now starts as soon as the page is ready (tested: 21 s -> 2.5 s with the font host hanging, throttled mobile network).
+- All Google Font loads (app, agent portal, public pages, bank page, maintenance page) are now non-blocking, and the two CSS `@import` font loads were moved to non-blocking links. Text shows at once in the fallback font and switches when the font arrives.
+- The CRM's ~30 script files are served as one hash-versioned, compressed, cached bundle (`/app.bundle.js`), built automatically from `public/index.html`. If the bundle cannot be built the original separate scripts are used.
+- New logo set: the mark (crescent + Kaaba) is used in the small header / sidebar / footer chips and as app icon, favicon and home-screen icon; the full logo with the name is used on the sign-in screen and the social share image. `public/brand/logo-horizontal.png` added for wide layouts. A logo uploaded in Settings still overrides the default.
+- Fix: `public/data/meezab-makkah-hotels-1448h.json` was never published because `.gitignore` contained `data/` (which also matched `public/data/`); "Load Meezab rate sheet" and `hotel-rates-test.js` failed. The file is restored and the ignore rule is now `/data/`.
+- Mobile polish: search box no longer squeezed to "Sea", the floating chat button no longer covers the last items on a page, no sideways scrolling.
+- Verified at 390 px and 320 px for admin and agent logins on every screen: no script errors, no failed requests, no blank screens, no horizontal overflow. Code-only change: no data, schema or settings are touched.
+
 ## 3.28.1
 - Fix: Rates & inventory > Hotels / Transport > "Import rate PDF / image" no longer stays stuck on "Reading PDF... Please wait". The waiting state is now always cleared once a file, image or pasted text has been read, so the preview and the Import button appear.
 - PDF reading now stops with a clear message after 45 s, the AI fallback after 120 s in the browser and 110 s on the server, instead of waiting forever.

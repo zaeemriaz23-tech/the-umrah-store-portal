@@ -219,6 +219,7 @@ function renderRoot() {
   </header>
   ${S.user.mustChange ? `<div class="banner">${ic('shield')}<span>${isAdmin() ? 'You are using the default administrator password.' : 'Your password was set by an administrator.'} <a data-act="pw" href="#">Change it now</a>.</span></div>` : ''}<div class="page" id="page"></div><footer class="page crm-foot no-print"><span>&copy; ${new Date().getFullYear()} ${esc(co.name || 'The Umrah Store')}${co.branches ? ' &middot; ' + esc(co.branches) : ''}</span><span>${co.phone ? `<a href="tel:${esc(String(co.phone).replace(/[^+\d]/g, ''))}">${esc(co.phone)}</a>` : ''}${co.email ? `<a href="mailto:${esc(co.email)}">${esc(co.email)}</a>` : ''}<a href="#/support">Help &amp; support</a><a href="/" target="_blank" rel="noopener">Public website</a></span></footer></main></div>`;
   if (typeof Hdr !== 'undefined') Hdr.render();
+  { const gi = $('#gsearch'); if (gi && window.matchMedia && matchMedia('(max-width:560px)').matches) gi.placeholder = 'Search…'; }
   renderView();
 }
 ACT.menu = () => $('.side').classList.toggle('open');
@@ -241,7 +242,7 @@ function renderView() {
 /* ---------- login ---------- */
 function loginHtml() {
   const co = S.company || {};
-  return `<div class="login"><div class="lcard">${logoImg(co.name || '', 84)}<h1>Sign in</h1><p class="mute">Agents, suppliers and staff portal</p>
+  return `<div class="login"><div class="lcard"><img class="login-logo" src="/brand/logo?s=full&v=${S.logoV || 0}" srcset="/brand/logo?s=full&r=2&v=${S.logoV || 0} 2x" width="220" height="131" alt="${esc(co.name || 'The Umrah Store')}" style="width:min(220px,70%);height:auto;margin:0 auto 6px;display:block"><h1>Sign in</h1><p class="mute">Agents, suppliers and staff portal</p>
   <div class="g1">${fld('Username', '<input id="lg-user" autocomplete="username" data-enter="login">')}${fld('Password', '<input id="lg-pass" type="password" autocomplete="current-password" data-enter="login">')}</div>
   <div class="lerr" id="lg-err"></div><button class="btn pri lg w100" data-act="login">Sign in</button><a class="bklink" href="/bank-accounts" target="_blank">View our bank accounts</a></div><div class="lfoot">${esc(co.name || '')} &middot; ${esc([co.phone, co.email].filter(Boolean).join(' · '))}</div></div>`;
 }
@@ -270,8 +271,15 @@ function slaText(due) {
 const slaChip = due => { const t = slaText(due); return `<span class="sla ${t.c}" data-due="${due}">${t.h}</span>`; };
 
 /* ---------- boot ---------- */
-window.addEventListener('load', async function boot() {
-  try { await load(); } catch { /* show login */ }
-  document.title = (S.company && S.company.name ? S.company.name + ' · ' : '') + 'Operations';
-  renderRoot();
-});
+/* Start as soon as the page structure is ready - never wait for fonts or images (the window "load" event waits for them, which left the app blank on slow phones). */
+(function () {
+  let started = false;
+  async function boot() {
+    if (started) return; started = true;
+    try { await load(); } catch { /* show login */ }
+    document.title = (S.company && S.company.name ? S.company.name + ' · ' : '') + 'Operations';
+    renderRoot();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+  window.addEventListener('load', boot);
+})();
