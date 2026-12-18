@@ -28,10 +28,10 @@
       const sell = [canAny(...VPERM.search) && L('search', 'Hotels', 'search'), can('groups.view') && L('groups', 'Group packages', 'layers'), can('transport.view') && L('transport', 'Transport', 'bus'), can('calculator.view') && L('calculator', 'Umrah calculator', 'terminal')];
       const work = [canAny(...VPERM.bookings) && L('bookings', 'Bookings', 'briefcase', pend), can('queries.view') && L('queries', 'Quotes & queries', 'bell', pq), can('quotations.view') && L('quotations', 'Quotations', 'file'), canAny(...VPERM.accounts) && L('accounts', 'Accounts', 'book'), can('payments.view') && L('payments', 'Payments', 'wallet', pp), can('rates.view') && L('rates', 'Rates & inventory', 'tag'), can('agents.create') && L('applications', 'Applications', 'users', S.appsPending || '')];
       const more = [can('reports.view') && L('reports', 'Reports', 'chart'), canAny(...VPERM.banking) && L('banking', 'Bank accounts', 'card'), can('chat.view') && L('chat', 'Live chat', 'chat', chat), can('support.view') && L('support', 'Support', 'ticket', tkBadge()), (can('promos.view') || can('promos.edit')) && L('promos', 'Promotions', 'tag'), (isAdmin() || can('assistant.groups') || can('assistant.use')) && L('assistant', 'AI assistant', 'spark'), canAny(...VPERM.staff) && L('staff', 'Staff & access', 'shield'), canAny(...VPERM.settings) && L('settings', 'Settings', 'settings')];
-      return [can('dashboard.view') && L('home', 'Dashboard', 'home'), G('sell', 'Sell', 'plane', sell), G('work', 'Manage', 'briefcase', work), G('more', 'More', 'settings', more)].filter(Boolean).filter(x => !x.items || x.items.length);
+      return [can('dashboard.view') && L('home', 'Dashboard', 'home'), L('guide', 'Assistant', 'spark'), G('sell', 'Sell', 'plane', sell), G('work', 'Manage', 'briefcase', work), G('more', 'More', 'settings', more)].filter(Boolean).filter(x => !x.items || x.items.length);
     }
     // agent / customer portal
-    return [L('home', 'Dashboard', 'home'),
+    return [L('home', 'Dashboard', 'home'), L('guide', 'Assistant', 'spark'),
       G('sell', 'Sell', 'plane', [L('search', 'Hotels', 'search'), L('groups', 'Group packages', 'layers'), L('transport', 'Transport', 'bus'), L('calculator', 'Umrah calculator', 'terminal')]),
       G('work', 'My account', 'briefcase', [L('bookings', 'My bookings', 'briefcase', pend), L('queries', 'Queries & quotes', 'bell', pq), L('account/' + S.user.pid, 'My ledger', 'book'), L('payments', 'Payments', 'wallet', pp), L('banking', 'Bank accounts', 'card')]),
       L('support', 'Help & support', 'ticket', tkBadge())];
@@ -71,7 +71,7 @@
   /* ---- quick create ---- */
   window.quickItems = function quickItems() {
     const o = [];
-    if (!isSup() && !(isStaff() && !can('bookings.create'))) o.push(['href', '#/bookingform/new', 'briefcase', 'New booking', 'Travellers, services and pricing']);
+    if (!isSup() && !(isStaff() && !can('bookings.create'))) { o.push(['href', '#/guide/booking', 'briefcase', 'New booking', 'Guided: travellers, services, price']); o.push(['href', '#/bookingform/new', 'file', 'Advanced booking form', 'Rate-card hotels, vouchers, full control']); }
     if (!isSup() && (!isStaff() || can('queries.view'))) o.push(['act', 'qNew', 'bell', 'New query', 'Ask the office for a quote']);
     if (isStaff() && can('quotations.create')) o.push(['href', '#/quotationform/new', 'file', 'New quotation', 'Custom hotel, flight, visa and travel quote']);
     if (isStaff() && can('payments.view')) o.push(['act', 'payAdd', 'wallet', 'Record payment', 'Receipt against an account']);

@@ -20,7 +20,7 @@ const todayPlus = n => addDays(todayISO(), n);
 (function () {
   'use strict';
   if (typeof document === 'undefined' || window.__selSearch) return; window.__selSearch = true;
-  const MIN = 8, norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const MIN = 12, norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
   function enhance(sel) {
     if (!sel || sel.dataset.srch || sel.multiple || sel.hasAttribute('data-nosearch') || sel.options.length < MIN) return;
     sel.dataset.srch = '1';

@@ -1,3 +1,16 @@
+## 3.33.0 - Guided Assistant, simpler booking flow, calmer lists, one-command deploy
+* **Assistant** (`#/guide`, first item in the menu and in **Create**): a role-aware starting point. Cards only show what the signed-in user may do. Includes a *Needs attention* queue and, for staff/admin, a *Finish setting up* checklist (exchange rate, hotels, visa tiers, routes, bank account, first client).
+* **Booking wizard**: Client -> Travellers -> Services -> Review, with live totals (and margin for users who may see costs), validation before save, then one-click *Take payment*, *Send payment link* or *Open voucher*. Uses the existing `saveBooking`, so ledger posting, duplicate checks and approval rules are unchanged. The advanced booking form (rate-card hotel pricing) is still available.
+* **Payment wizard**: Account -> Amount (optionally against a booking) -> Method. Staff record money received or send a payment link; agents pay by PayFast or upload a bank receipt.
+* Access is unchanged and server-enforced; the assistant only hides what a user cannot do.
+* `npm run deploy -- "message"` (or `sh push.sh` / `PUSH.bat`): syntax check, commit, normal push to `main`. `npm run deploy:full` runs the test suite first.
+* **Guided booking is now the default** "New booking" in the Create menu and on the dashboard; the full form stays available as *Advanced booking form*.
+* Assistant restyled to the portal's black/white/green system; mobile-friendly 2-column task cards; clearer keyboard focus everywhere.
+* **Simpler booking wizard:** 3 steps (Travellers, Services, Review). One-tap *Umrah package set* (visa + Makkah + Madinah + transport), hotel-name suggestions from your inventory, cursor jumps to the next empty field.
+* **Bookings list:** search and quick chips up front; date/agent/supplier/sort filters moved behind a *Filters* button (shows how many are active); empty KPI row hidden until there is data; table no longer wraps passports or clips the Approve/Voucher buttons.
+* Searchable-dropdown helper now only appears on lists of 12+ items (it was duplicating the 8-item Category list).
+* New test `scripts/guide-test.js`; wizard also verified end to end in a browser for admin, agent and limited staff.
+
 ## 3.31.0
 - Flights are switched off everywhere for now: portal menu, home page, search, public /umrah-flights page, sitemap, CRM search and the flight API endpoints. Nothing is deleted. To bring flights back, set the environment variable ENABLE_FLIGHTS=1 and restart.
 - Hotels only: the portal hotel search now lists the hotels already set up in the CRM (active hotels with room rates), priced from your own rate periods for the chosen dates. City names like Mecca / Medina also work.
