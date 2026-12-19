@@ -90,3 +90,12 @@
 .wz h2{font-size:17px!important;line-height:1.25}.wz h1{font-size:clamp(22px,5vw,28px)!important}
 .wz-rf{min-width:0;width:100%}.wz input:not([type=checkbox]),.wz select,.wz textarea{max-width:100%}
 @media(max-width:640px){.wz .g2,.wz .g4{display:grid;grid-template-columns:1fr!important;gap:10px}.wz .g4{grid-template-columns:1fr 1fr!important}.wz-rf input,.wz-rf select{width:100%}.wz-row{width:100%}}
+
+/* booking payment panel */
+.pb{background:#fff;border:1px solid #e6e6e2;border-radius:14px;padding:14px 18px;margin-bottom:12px}
+.pb-top{display:flex;gap:28px;align-items:center;flex-wrap:wrap}.pb-top small{display:block;font-size:11.5px;color:#6b6f6c}.pb-top b{font-size:18px;letter-spacing:-.01em}
+.pb-act{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}.pb-ok{display:inline-flex;gap:6px;align-items:center;color:#12a363;font-weight:700}
+.pb-bar{height:6px;border-radius:99px;background:#ececE8;margin-top:12px;overflow:hidden}.pb-bar i{display:block;height:100%;background:linear-gradient(90deg,#19e07a,#12a363)}
+.pb-sum{background:#f4f4f1;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13.5px;line-height:1.5}.pb-sum span{color:#6b6f6c}
+.pb-chips{display:flex;gap:8px;flex-wrap:wrap;margin:-2px 0 4px}.pb-chips .chip{all:unset;cursor:pointer;border:1px solid #d9d9d4;border-radius:99px;padding:5px 12px;font-size:12.5px;font-weight:600}.pb-chips .chip:hover{border-color:#0b0b0b}
+@media(max-width:640px){.pb-top{gap:16px}.pb-act{margin-left:0;width:100%}.pb-act .btn{flex:1}}

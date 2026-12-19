@@ -1,3 +1,11 @@
+## 3.34.0 - Reference voucher, unbranded agent vouchers, one-tap booking payments
+* **Hotel voucher rebuilt to the reference form:** plain black-and-white boxed tables (header grid, Pilgrims Details, Accommodation Details, Transport / Services, both flight sectors, QR, notes and standard hotel rules). Existing vouchers re-render in the new layout automatically; no data changed.
+* **Agent bookings are fully unbranded:** heading is the agent's own name; no logo, phone, website, tagline, company terms/footer, page title, share preview or icon of The Umrah Store. Direct (b2c) customers keep the company heading.
+* **Extra blank page fixed:** the sheet is no longer forced to a full A4 height, and the PDF generator fits a near-one-page voucher onto one page and never adds a trailing blank page.
+* **Voucher counts:** Adults / Total beds fall back to the real travellers when the optional fields are empty (previously showed 0).
+* **Booking payments:** every booking now shows Total / Paid / Balance with a progress bar and one-tap actions. Staff: *Record payment* (amount pre-filled with the balance, Full / Half chips, receipt optional) and *Send payment link* for the balance. Agents: *Pay now* (PayFast or bank receipt).
+* Tests: voucher test rewritten for the new rules (reference layout, agent vouchers unbranded, one-page sheet).
+
 ## 3.33.0 - Guided Assistant, simpler booking flow, calmer lists, one-command deploy
 * **Assistant** (`#/guide`, first item in the menu and in **Create**): a role-aware starting point. Cards only show what the signed-in user may do. Includes a *Needs attention* queue and, for staff/admin, a *Finish setting up* checklist (exchange rate, hotels, visa tiers, routes, bank account, first client).
 * **Booking wizard**: Client -> Travellers -> Services -> Review, with live totals (and margin for users who may see costs), validation before save, then one-click *Take payment*, *Send payment link* or *Open voucher*. Uses the existing `saveBooking`, so ledger posting, duplicate checks and approval rules are unchanged. The advanced booking form (rate-card hotel pricing) is still available.

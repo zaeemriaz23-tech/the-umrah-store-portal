@@ -1,49 +1,37 @@
 'use strict';
-// Verify generated voucher documents keep the brand lines separate and the pending mark print-visible.
-const assert = require('assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const Module = require('module');
+// Hotel voucher rules: plain black-and-white reference layout; direct (b2c) customers see the company heading,
+// agent bookings carry NO company branding anywhere (heading, title, meta tags, terms, footer, share preview).
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), Module = require('module');
 const originalLoad = Module._load;
-Module._load = function(request, parent, isMain) { if (request === 'qrcode') return { toString: async () => '<svg aria-label=\"test qr\"></svg>' }; return originalLoad.call(this, request, parent, isMain); };
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tus-voucher-brand-'));
-process.env.DATA_DIR = tmp;
-process.env.CRM_TEST_MODE = '1';
-process.env.NODE_ENV = 'test';
+Module._load = function (request, parent, isMain) { if (request === 'qrcode') return { toString: async () => '<svg aria-label="test qr"></svg>' }; return originalLoad.call(this, request, parent, isMain); };
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'tus-voucher-brand-')); process.env.CRM_TEST_MODE = '1'; process.env.NODE_ENV = 'test';
 for (const k of Object.keys(process.env)) if (/^(DB_|MYSQL_|DATABASE_URL$)/.test(k)) delete process.env[k];
-const D = require('../lib/db');
-const R = require('../lib/render');
-const { db } = D;
-db.settings.company = {
-  ...db.settings.company,
-  name: 'The Umrah Store',
-  tagline: 'Premium Islamic Travel',
-  address: 'Branches: Lahore · Okara · Islamabad',
-  phone: '+92 313 693 5568',
-  email: 'info@theumrahstore.com',
-  website: 'www.theumrahstore.com'
-};
-db.bookings = [{
-  id:'brand-test-booking', no:'TUS-BRAND-001', partyId:null, category:'Umrah', status:'Pending',
-  pax:[{n:'TEST PILGRIM',pp:'TEST12345',g:'M',t:'Adult',nat:'Pakistani',beds:true}],
-  services:[{id:'h1',type:'hotel',title:'Makkah Hotel',qty:1,sell:100,from:'2026-12-01',to:'2026-12-06',cs:'Requested',d:{hotel:'Makkah Hotel',city:'Makkah',cin:'2026-12-01',cout:'2026-12-06',rooms:1,room:'Quad'}}],
-  notes:'', createdAt:'2026-11-15T10:00:00.000Z', from:'2026-12-01', to:'2026-12-15', voucherMeta:{}
-}];
+const D = require('../lib/db'), R = require('../lib/render'), { db } = D;
+db.settings.company = { ...db.settings.company, name: 'The Umrah Store', tagline: 'Premium Islamic Travel', phone: '+92 313 693 5568', email: 'info@theumrahstore.com', website: 'www.theumrahstore.com', terms: 'Umrah Store terms apply.', footer: 'Thanks from The Umrah Store' };
+db.parties = [{ id: 'pa', kind: 'agent', name: 'Bin Suleman Travels (Umrah)' }, { id: 'pc', kind: 'customer', name: 'Direct Customer' }];
+const mk = (id, partyId, status) => ({ id, no: 'TUS-' + id, partyId, category: 'Umrah', status, notes: '', createdAt: '2026-11-15T10:00:00.000Z', from: '2026-12-01', to: '2026-12-15', voucherMeta: {},
+  pax: [{ n: 'TEST PILGRIM', pp: 'TEST12345', g: 'M', t: 'Adult', nat: 'Pakistani', beds: true }, { n: 'SECOND PILGRIM', pp: 'TEST67890', g: 'F', t: 'Adult', beds: true }],
+  services: [{ id: 'h1', type: 'hotel', title: 'Makkah Hotel', qty: 1, sell: 100, from: '2026-12-01', to: '2026-12-06', cs: 'Requested', d: { hotel: 'Makkah Hotel', city: 'Makkah', cin: '2026-12-01', cout: '2026-12-06', room: 'Double', meal: 'RO' } }] });
+db.bookings = [mk('b2c', 'pc', 'Pending'), mk('agent', 'pa', 'Pending'), mk('agent-ok', 'pa', 'Confirmed')];
+const req = { protocol: 'https', get: () => 'example.test' }, V = id => ({ token: 'tok-' + id, bookingId: id, kind: 'all', no: 'VC-100', createdAt: '2026-11-15T10:00:00.000Z' });
 (async () => {
-  const html = await R.voucherHtml({ token:'brand-test-token', bookingId:'brand-test-booking', kind:'all', no:'VOUCHER-001', createdAt:'2026-11-15T10:00:00.000Z' }, { protocol:'https', get:()=> 'example.test' });
-  assert(html.includes('<div class="brand-name">The Umrah Store</div><div class="brand-tagline">Premium Islamic Travel</div>'), 'brand name and tagline are separate block elements');
-  assert(html.includes('.hd .brandline{display:block!important'), 'brand line is force-stacked vertically');
-  assert(html.includes('margin:0 0 7px!important'), 'visible spacing separates brand name from tagline');
-  assert(!html.includes('Branches: Lahore'), 'branch list is not injected into voucher letterhead');
-  assert(html.includes('PENDING · NOT FOR TRAVEL'), 'pending voucher carries the correct travel restriction');
-  assert(html.includes('rgba(143,27,39,.43)'), 'pending watermark has strong visible screen and print contrast');
-  assert(html.includes('print-color-adjust:exact'), 'watermark appearance is retained in print output');
-  assert(html.includes('Pending approval'), 'pending approval status remains visible');
-  assert(html.includes('Payment Pending') && html.includes('Hotel Pending'), 'voucher shows short payment and service status notes');
-  db.bookings[0].status = 'Confirmed'; db.bookings[0].approvedBy = 'Admin'; db.bookings[0].approvedAt = '2026-11-15T11:00:00.000Z';
-  const approved = await R.voucherHtml({ token:'brand-test-token', bookingId:'brand-test-booking', kind:'all', no:'VOUCHER-001', createdAt:'2026-11-15T10:00:00.000Z' }, { protocol:'https', get:()=> 'example.test' });
-  assert(approved.includes('class="wm ok">APPROVED</div>'), 'approved voucher also carries visible APPROVED watermark');
-  assert(approved.includes('class="st ok">Approved</span>'), 'approved voucher carries approved status pill');
-  console.log('PASS voucher-branding-test: vertically separated brand, no branch clutter, pending notes, and pending/approved watermark states');
+  const c = await R.voucherHtml(V('b2c'), req), a = await R.voucherHtml(V('agent'), req), ok = await R.voucherHtml(V('agent-ok'), req);
+  // reference layout
+  for (const [n, h] of [['b2c', c], ['agent', a]]) {
+    assert(h.includes('<span>Hotel Voucher</span>'), n + ': boxed "Hotel Voucher" heading');
+    for (const t of ['Pilgrims Details', 'Accommodation Details:', 'Total Nights:', 'Mutamer Name']) assert(h.includes(t), n + ': contains ' + t);
+    const bodyOnly = h.slice(h.indexOf('<body>')); assert(bodyOnly.includes('<main class="rv">') && !bodyOnly.includes('hv-sheet') && !bodyOnly.includes('hv-doc-title') && !bodyOnly.includes('TRAVEL DOCUMENT'), n + ': old styled layout removed');
+    assert(!/min-height:\s*297mm/.test(h.slice(h.indexOf('.rv{'), h.indexOf('</style>', h.indexOf('.rv{')))), n + ': voucher sheet is not forced to a full page (no extra blank page)');
+    assert(h.includes('Adults: 2') && h.includes('Total BEDS: 2'), n + ': counts fall back to real travellers');
+  }
+  assert(a.includes('Hotel Check In Time: 04:00 PM') && a.includes('Non-Refundable'), 'agent voucher uses the standard hotel rules');
+  assert(c.includes('Umrah Store terms apply.'), 'b2c voucher uses the company terms');
+  // b2c keeps the company heading
+  assert(c.includes('<div class="rv-co">The Umrah Store'), 'b2c voucher heading is the company name');
+  // agent: absolutely no branding
+  assert(a.includes('<div class="rv-co">Bin Suleman Travels (Umrah)</div>'), 'agent voucher heading is the agent name');
+  for (const bad of ['umrah store', 'theumrahstore', 'premium islamic', '313 693', 'og:site_name', 'og:image', '/brand/', 'TUS-']) assert(!a.toLowerCase().includes(bad.toLowerCase()), 'agent voucher has no "' + bad + '"');
+  assert(a.includes('<title>Hotel Voucher VC-100</title>'), 'agent voucher title is neutral');
+  assert(a.includes('PENDING APPROVAL') && !ok.includes('PENDING APPROVAL') && !ok.includes('class="wm'), 'pending marked, approved voucher has no watermark');
+  console.log('PASS voucher-branding-test: reference B&W layout, b2c company heading, agent vouchers fully unbranded, single-page sheet');
 })().catch(e => { console.error(e); process.exitCode = 1; });

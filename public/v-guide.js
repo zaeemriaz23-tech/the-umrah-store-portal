@@ -270,5 +270,61 @@
     if (origK) bkKpis = function () { return (S.bookings || []).length ? origK() : ''; };
     ACT.bfToggle = (a, t) => { UI.bfOpen = !UI.bfOpen; const e = $('#bk2-adv'); if (e) e.hidden = !UI.bfOpen; if (t) t.setAttribute('aria-expanded', !!UI.bfOpen); };
   }
+
+  /* ---- Booking page: pay right where you are (total / paid / balance + one-tap pay) ---- */
+  const bkMoney = b => {
+    const rows = (S.payments || []).filter(p => p.bookingId === b.id && p.dir !== 'out');
+    const sell = bSell(b), paid = rows.filter(p => p.status === 'Approved').reduce((a, p) => a + (+p.amt || 0), 0), pend = rows.filter(p => p.status === 'Pending').reduce((a, p) => a + (+p.amt || 0), 0);
+    return { sell, paid, pend, bal: Math.max(0, sell - paid - pend), due: Math.max(0, sell - paid) };
+  };
+  const payPanel = b => {
+    if (isSup() || b.status === 'Cancelled') return '';
+    const m = bkMoney(b), pct = m.sell ? Math.min(100, Math.round(m.paid / m.sell * 100)) : 0, canStaff = isStaff() && can('payments.create');
+    if (isStaff() && !canStaff) return '';
+    const act = m.due <= 0 && m.sell > 0 ? `<span class="pb-ok">${ic('check', 'sm')}Fully paid</span>`
+      : canStaff ? `<button class="btn pri" data-act="bkPay" data-a="${esc(b.id)}">${ic('wallet', 'sm')}Record payment</button><button class="btn" data-act="bkLink" data-a="${esc(b.id)}">${ic('send', 'sm')}Send payment link</button>`
+      : `<button class="btn pri" data-act="bkPay" data-a="${esc(b.id)}">${ic('wallet', 'sm')}Pay now</button>`;
+    return `<div class="pb no-print"><div class="pb-top"><div><small>Total</small><b class="num">${fmt(m.sell)}</b></div><div><small>Paid</small><b class="num">${fmt(m.paid)}</b></div><div><small>Balance</small><b class="num ${m.due > 0 ? 'neg' : ''}">${fmt(m.due)}</b></div>${m.pend ? `<div><small>Awaiting approval</small><b class="num">${fmt(m.pend)}</b></div>` : ''}<div class="pb-act">${act}</div></div><div class="pb-bar"><i style="width:${pct}%"></i></div></div>`;
+  };
+  if (VIEWS.booking && VIEWS.booking.render) {
+    const _br = VIEWS.booking.render;
+    VIEWS.booking.render = function (id) {
+      const h = _br.call(this, id), b = (S.bookings || []).find(x => x.id === id || x.no === id);
+      if (!b || typeof h !== 'string') return h;
+      const k = '<div class="bstrip no-print">', pnl = payPanel(b);
+      return pnl && h.includes(k) ? h.replace(k, pnl + k) : h;
+    };
+  }
+  const methodList = () => (S.payRules && S.payRules.methods) || ['Bank transfer', 'Cash', 'Cheque', 'Online banking / Raast', 'JazzCash / Easypaisa', 'Other'];
+  ACT.bkPay = id => {
+    const b = (S.bookings || []).find(x => x.id === id); if (!b) return;
+    const m = bkMoney(b), staff = isStaff(), pty = staff ? P(b.partyId) : null, dflt = m.bal || m.due || '';
+    const chips = [['Full balance', m.due], ['Half', Math.round(m.due / 2)]].filter(c => c[1] > 0).map(c => `<button type="button" class="chip" data-act="bkAmt" data-a="${c[1]}">${c[0]} · ${fnum(c[1])}</button>`).join('');
+    openModal({
+      title: staff ? 'Record payment' : 'Pay for this booking',
+      body: `<div class="pb-sum"><b>${esc(b.no)}</b> · ${esc(lead(b))}${pty ? ` · ${esc(pty.name)}` : ''}<br><span>Total ${fmt(m.sell)} · Paid ${fmt(m.paid)} · <b>Balance ${fmt(m.due)}</b></span></div>
+      <div class="g1">${fld('Amount (PKR) *', `<input id="bk-a" type="number" min="1" value="${esc(dflt)}" autofocus>`)}<div class="pb-chips">${chips}</div>
+      <div class="g2">${fld('Method', `<select id="bk-m">${opts(methodList(), UI.lastMethod || '')}</select>`)}${fld('Reference / transaction ID', '<input id="bk-r" placeholder="optional">')}</div>
+      ${fld('Receipt (image or PDF)', '<input id="bk-f" type="file" accept="image/*,.pdf">')}
+      <p class="hint">${staff ? 'Posts to the ledger immediately and is linked to this booking.' : 'Your receipt is posted to your ledger once the office approves it.'}</p></div>`,
+      foot: `<button class="btn ghost" data-act="closeModal">Cancel</button>${!staff && S.flags && S.flags.payfast ? `<button class="btn gold" data-act="bkPayfast" data-a="${esc(b.id)}">Pay online (PayFast)</button>` : ''}<button class="btn pri" data-act="bkSave" data-a="${esc(b.id)}">${staff ? 'Save payment' : 'Submit bank receipt'}</button>`
+    });
+  };
+  ACT.bkAmt = v => { const e = $('#bk-a'); if (e) { e.value = v; e.focus(); } };
+  ACT.bkSave = async (id, b) => {
+    const bk = (S.bookings || []).find(x => x.id === id), amt = val('bk-a'); if (!(num(amt) > 0)) return toast('Enter the amount', true);
+    const f = $('#bk-f') && $('#bk-f').files[0]; let file; if (f) { if (f.size > 6e6) return toast('Receipt too large (max 6 MB)', true); file = { name: f.name, data: await readFile(f) }; }
+    UI.lastMethod = val('bk-m');
+    await doRpc(b, 'addPayment', { partyId: isStaff() ? bk.partyId : undefined, amt, date: todayISO(), method: val('bk-m'), ref: val('bk-r'), note: '', bookingId: id, file }, 'Payment saved', closeModal);
+  };
+  ACT.bkPayfast = async (id, b) => {
+    const amt = val('bk-a'); if (!(num(amt) > 0)) return toast('Enter the amount', true); busy(b, true);
+    try { const r = await api('/api/payfast/start', { method: 'POST', body: JSON.stringify({ amt, bookingId: id, note: 'Booking payment' }) }); const f = document.createElement('form'); f.method = 'POST'; f.action = r.action; Object.entries(r.fields).forEach(([k, v]) => { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; f.appendChild(i); }); document.body.appendChild(f); f.submit(); } catch (e) { toast(e.message, true); busy(b, false); }
+  };
+  ACT.bkLink = async (id, b) => {
+    const bk = (S.bookings || []).find(x => x.id === id); if (!bk) return; const m = bkMoney(bk); if (!(m.due > 0)) return toast('Nothing left to pay', true);
+    busy(b, true);
+    try { const r = await rpc('createPaylink', { partyId: bk.partyId, amt: m.due, days: 7, purpose: 'Booking ' + bk.no }); busy(b, false); const url = location.origin + '/pay/' + r.token; openModal({ title: 'Payment link ready', body: `<div class="okbox" style="word-break:break-all">${esc(url)}</div><p class="hint">Valid for 7 days. Amount ${fmt(m.due)}.</p><div class="row" style="margin-top:14px;flex-wrap:wrap"><button class="btn pri" data-act="linkCopy" data-a="${esc(r.token)}">${ic('copy', 'sm')}Copy link</button><a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Payment link for ' + bk.no + ': ' + url)}">Share on WhatsApp</a></div>` }); } catch (e) { toast(e.message, true); busy(b, false); }
+  };
   window.guideLaunch = f => ACT.gwStart(f);
 })();

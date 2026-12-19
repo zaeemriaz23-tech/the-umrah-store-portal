@@ -23,7 +23,7 @@
     return out.replace(/@import[^;]+;/g, '');
   }
   function build() {
-    var src = document.querySelector('.sheet, .hv-sheet, .receipt-sheet, .receipt-thermal, main');
+    var src = document.querySelector('.rv, .sheet, .hv-sheet, .receipt-sheet, .receipt-thermal, main');
     if (!src) return Promise.reject(new Error('nothing to render'));
     var isThermal = src.classList.contains('receipt-thermal');
     var width = isThermal ? 302 : W;
@@ -37,7 +37,7 @@
     })).then(function () {
       var host = document.createElement('div');
       host.style.cssText = 'position:fixed;left:-99999px;top:0;width:' + width + 'px;background:#fff';
-      clone.style.width = width + 'px'; clone.style.maxWidth = 'none'; clone.style.margin = '0'; clone.style.boxShadow = 'none';
+      clone.style.width = width + 'px'; clone.style.maxWidth = 'none'; clone.style.margin = '0'; clone.style.boxShadow = 'none'; clone.style.minHeight = '0'; clone.style.height = 'auto'; clone.style.boxSizing = 'border-box';
       host.appendChild(clone); document.body.appendChild(host);
       var h = Math.ceil(Math.max(clone.scrollHeight, clone.offsetHeight)) + 4;
       var css = cssText();
@@ -69,11 +69,20 @@
     if (o.thermal) { pw = c.width; ph = c.height; pages.push({ w: pw, h: ph, data: b64ToBytes(c.toDataURL('image/jpeg', .92).split(',')[1]) }); }
     else {
       pw = c.width; ph = Math.floor(c.width * A4R);
-      var n = Math.max(1, Math.ceil(c.height / ph));
-      for (var i = 0; i < n; i++) {
-        var p = document.createElement('canvas'); p.width = pw; p.height = ph; var x = p.getContext('2d');
-        x.fillStyle = '#fff'; x.fillRect(0, 0, pw, ph); x.drawImage(c, 0, i * ph, pw, ph, 0, 0, pw, ph);
-        pages.push({ w: pw, h: ph, data: b64ToBytes(p.toDataURL('image/jpeg', .92).split(',')[1]) });
+      var over = c.height / ph;
+      if (over <= 1.12) {
+        /* one page: a document that is only slightly over (or under) A4 is scaled to fit, never split into a stray 2nd page */
+        var p1 = document.createElement('canvas'); p1.width = pw; p1.height = ph; var x1 = p1.getContext('2d');
+        x1.fillStyle = '#fff'; x1.fillRect(0, 0, pw, ph);
+        var k = over > 1 ? 1 / over : 1; x1.drawImage(c, 0, 0, c.width, c.height, 0, 0, Math.round(pw * k), Math.round(c.height * k));
+        pages.push({ w: pw, h: ph, data: b64ToBytes(p1.toDataURL('image/jpeg', .92).split(',')[1]) });
+      } else {
+        var n = Math.max(1, Math.ceil((c.height - 24) / ph));
+        for (var i = 0; i < n; i++) {
+          var p = document.createElement('canvas'); p.width = pw; p.height = ph; var x = p.getContext('2d');
+          x.fillStyle = '#fff'; x.fillRect(0, 0, pw, ph); x.drawImage(c, 0, i * ph, pw, ph, 0, 0, pw, ph);
+          pages.push({ w: pw, h: ph, data: b64ToBytes(p.toDataURL('image/jpeg', .92).split(',')[1]) });
+        }
       }
     }
     var parts = [], len = 0, offs = [];
