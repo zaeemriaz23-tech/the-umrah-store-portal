@@ -96,7 +96,7 @@ function bkBar() {
 function bres() {
   const f = bf(), rows = bkList(), lim = f.lim || 60, v = f.view || '';
   const gone = [...BK.sel].filter(id => !(S.bookings || []).some(b => b.id === id)); gone.forEach(id => BK.sel.delete(id));
-  if (!rows.length) return `<div class="card">${(S.bookings || []).length ? empty('search', 'No bookings match these filters', 'Try clearing a filter.', '<button class="btn" data-act="bclear">Clear filters</button>') : empty('briefcase', 'No bookings yet', isSup() ? 'Services assigned to you will appear here.' : 'Create a booking with a passport number to get started.', isSup() ? '' : '<a class="btn pri" href="#/bookingform/new">New booking</a>')}</div>`;
+  if (!rows.length) return `<div class="card">${(S.bookings || []).length ? empty('search', 'No bookings match these filters', 'Try clearing a filter.', '<button class="btn" data-act="bclear">Clear filters</button>') : empty('briefcase', 'No bookings yet', isSup() ? 'Services assigned to you will appear here.' : isCustomer() ? 'Bookings made for you by our team will appear here.' : 'Create a booking with a passport number to get started.', (isStaff() || isAgent()) ? '<a class="btn pri" href="#/bookingform/new">New booking</a>' : '')}</div>`;
   const body = v === 'trav' ? bkTrav(rows, lim) : v === 'arr' ? bkArrivals(rows) : v === 'cards' ? bkCards(rows, lim) : bkTable(rows, lim);
   return `<div id="bbar">${bkBar()}</div>${body}${rows.length > lim && v !== 'arr' ? `<div class="c" style="padding:14px"><button class="btn" data-act="bmore">Show more (${rows.length - lim} left)</button></div>` : ''}`;
 }
@@ -125,10 +125,11 @@ ACT.bview = v => { bf().view = v; renderView(); };
 ACT.bclear = () => { UI.f.bookings = {}; BK.sel.clear(); renderView(); };
 
 VIEWS.bookings = {
-  title: () => (isAgent() ? 'My bookings' : isSup() ? 'Services' : 'Bookings'),
+  roles: ['admin', 'staff', 'agent', 'supplier', 'customer'],
+  title: () => (isAgent() || isCustomer() ? 'My bookings' : isSup() ? 'Services' : 'Bookings'),
   render() {
     const f = bf(), rows = bkList(), v = f.view || '', vb = (k, l, i) => `<button class="${v === k ? 'on' : ''}" data-act="bview" data-a="${k}">${ic(i, 'sm')}${l}</button>`;
-    return `<div class="ph"><div><h1>${isSup() ? 'Assigned services' : 'Bookings'}</h1><p>${rows.length} of ${(S.bookings || []).length} shown${isSup() ? '' : ' &middot; ' + fmt(sum(rows.filter(live), bSell)) + ' total'}</p></div><div class="sp no-print"><div class="tabs">${vb('', 'List', 'list')}${vb('cards', 'Cards', 'grid')}${vb('arr', 'Arrivals', 'plane')}${vb('trav', 'Travellers', 'users')}</div><button class="btn" data-act="bcsv">${ic('download')}Export</button>${isSup() ? '' : `<a class="btn pri" href="#/bookingform/new">${ic('plus')}New booking</a>`}</div></div>
+    return `<div class="ph"><div><h1>${isSup() ? 'Assigned services' : (isAgent() || isCustomer()) ? 'My bookings' : 'Bookings'}</h1><p>${rows.length} of ${(S.bookings || []).length} shown${isSup() ? '' : ' &middot; ' + fmt(sum(rows.filter(live), bSell)) + ' total'}</p></div><div class="sp no-print"><div class="tabs">${vb('', 'List', 'list')}${vb('cards', 'Cards', 'grid')}${vb('arr', 'Arrivals', 'plane')}${vb('trav', 'Travellers', 'users')}</div><button class="btn" data-act="bcsv">${ic('download')}Export</button>${(isStaff() || isAgent()) ? `<a class="btn pri" href="#/bookingform/new">${ic('plus')}New booking</a>` : ''}</div></div>
     ${bkKpis()}${bkTabs()}${filterBar()}<div id="bres">${bres()}</div>`;
   }
 };
@@ -137,12 +138,12 @@ VIEWS.bookings = {
 const _bookingRender = VIEWS.booking.render;
 VIEWS.booking.render = function (id) {
   let h = _bookingRender.call(this, id); const b = (S.bookings || []).find(x => x.id === id || x.no === id); if (!b) return h;
-  const staff = isStaff(), cf = bkConf(b), pay = (S.payments || []).filter(p => p.bookingId === b.id && p.status === 'Approved'), paid = sum(pay, p => p.amt), sell = bSell(b), tks = (S.tickets || []).filter(t => t.bookingNo === b.no);
+  const staff = isStaff(), cf = bkConf(b), fin = bookingFin(b), sell = bSell(b), tks = (S.tickets || []).filter(t => t.bookingNo === b.no);
   const wa = waLinkTo(`Booking ${b.no}\n${lead(b)}${b.from ? '\n' + fdate(b.from) + (b.to ? ' → ' + fdate(b.to) : '') : ''}\nStatus: ${LABEL[b.status] || b.status}`);
   const strip = `<div class="bstrip no-print">
     <div class="bs"><span>${ic('calendar', 'sm')}Travel</span><b>${bkWhen(b) || '<span class="faint">No dates</span>'}</b><small class="sub">${b.from ? fdate(b.from) + (b.to && b.to !== b.from ? ' → ' + fdate(b.to) : '') : 'Set dates on services'}</small></div>
     <div class="bs"><span>${ic('check', 'sm')}Services confirmed</span><b>${cf.c} / ${cf.n}</b><div class="pgr"><span class="prog"><i style="width:${cf.n ? Math.round(cf.c / cf.n * 100) : 0}%"></i></span></div></div>
-    ${isSup() ? '' : `<div class="bs"><span>${ic('wallet', 'sm')}Payments on this booking</span><b>${pay.length ? fmt(paid) : '<span class="faint">None linked</span>'}</b><small class="sub">${pay.length ? 'of ' + fmt(sell) + ' · ' + pay.length + ' payment(s)' : 'General top-ups are in the ledger'}</small></div>`}
+    ${isSup() ? '' : `<div class="bs"><span>${ic('wallet', 'sm')}Payments on this booking</span><b>${fin.received || fin.refunded ? fmt(fin.net) + ' <span class="bdg ' + (STAT[fin.status] || 'gray') + '">' + esc(fin.status) + '</span>' : '<span class="faint">' + esc(fin.status === 'No charge' ? 'No charge' : 'None linked') + '</span>'}</b><small class="sub">${fin.received ? 'received ' + fmt(fin.received) : 'no approved receipts'}${fin.refunded ? ' · refunded ' + fmt(fin.refunded) : ''}${b.status === 'Cancelled' ? (fin.refundDue ? ' · refund due ' + fmt(fin.refundDue) : '') : (fin.outstanding > 0 ? ' · ' + fmt(fin.outstanding) + ' outstanding' : '')}${fin.pending ? ' · ' + fmt(fin.pending) + ' pending' : ''}</small></div>`}
     <div class="bs acts"><span>${ic('send', 'sm')}Quick actions</span><div class="row"><button class="btn sm" data-act="bCopy" data-a="${esc(b.no)}">${ic('copy', 'sm')}Copy no.</button><a class="btn sm wa" target="_blank" rel="noopener" href="${wa}">${ic('wa', 'sm')}Share</a>${staff && !can('support.reply') ? '' : `<button class="btn sm" data-act="tkNew" data-a="${esc(b.no)}">${ic('ticket', 'sm')}Raise ticket</button>`}</div>${tks.length ? `<small class="sub">${tks.length} ticket(s): ${tks.slice(0, 3).map(t => `<a href="#/support/${esc(t.id)}"><u>${esc(t.no)}</u></a>`).join(', ')}</small>` : ''}</div></div>`;
   return h.replace('<div class="card"><div class="bhead">', strip + '<div class="card"><div class="bhead">');
 };

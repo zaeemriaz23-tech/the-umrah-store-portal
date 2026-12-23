@@ -119,6 +119,42 @@ app.get('/api/ledger/:pid', auth, (req, res) => {
   res.json({ party: { id: p.id, kind: p.kind, name: p.name, phone: p.phone, city: p.city, limit: p.limit }, rows: L.ledger(pid), wallet: p.kind === 'agent' ? L.wallet(pid) : null });
 });
 
+/* ---------- account statements (A4 PDF/print) and booking-wise ledger ---------- */
+const ledgerAllowed = (u, p) => { if (!p) return false; if (!isStaff(u)) return u.pid == p.id; return PM.can(u, p.kind === 'supplier' ? 'ledgers.supplier.view' : 'ledgers.agent.view'); };
+app.get('/statement/:pid', auth, (req, res) => {
+  const pid = +req.params.pid, p = db.parties.find(x => x.id === pid);
+  if (!p) return res.status(404).send(R.infoPage('Account not found', 'This account does not exist.', false, '/app'));
+  if (!ledgerAllowed(req.u, p)) return res.status(403).send(R.infoPage('Not allowed', 'You do not have permission to view this statement.', false, '/app'));
+  const st = L.statement(pid, { from: req.query.from, to: req.query.to });
+  res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }).send(R.statementHtml(st, req));
+});
+app.get('/api/ledger/booking/:bid', auth, (req, res) => {
+  const b = db.bookings.find(x => x.id === req.params.bid || x.no === req.params.bid);
+  if (!b) return res.status(404).json({ error: 'Booking not found' });
+  if (!isStaff(req.u)) { if (req.u.pid != b.partyId) return res.status(403).json({ error: 'Not allowed' }); }
+  else if (!PM.can(req.u, 'bookings.view') && !PM.can(req.u, 'reports.view')) return res.status(403).json({ error: 'You do not have permission to view this booking' });
+  res.set('Cache-Control', 'no-store').json(L.bookingLedger(b.id));
+});
+app.get('/api/reports/ledger-summary', auth, (req, res) => {
+  if (!isStaff(req.u)) return res.status(403).json({ error: 'Not allowed' });
+  if (!PM.can(req.u, 'reports.view')) return res.status(403).json({ error: 'You do not have permission to view reports' });
+  const q = req.query, kind = ['agent', 'customer', 'supplier'].includes(q.kind) ? q.kind : 'all';
+  const day = v => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '');
+  const from = day(q.from), to = day(q.to);
+  const kinds = kind === 'all' ? ['agent', 'customer', 'supplier'] : [kind];
+  const can = k => PM.can(req.u, k === 'supplier' ? 'ledgers.supplier.view' : 'ledgers.agent.view');
+  const rows = [], byKind = {};
+  db.parties.filter(p => kinds.includes(p.kind)).forEach(p => {
+    if (!can(p.kind)) return;
+    const st = L.statement(p.id, { from, to });
+    rows.push({ id: p.id, kind: p.kind, name: p.name, phone: p.phone, city: p.city, active: p.active !== false, opening: st.opening, dr: st.dr, cr: st.cr, closing: st.closing, count: st.count });
+    const t = byKind[p.kind] = byKind[p.kind] || { opening: 0, dr: 0, cr: 0, closing: 0, accounts: 0 };
+    t.opening += st.opening; t.dr += st.dr; t.cr += st.cr; t.closing += st.closing; t.accounts++;
+  });
+  rows.sort((a, b) => Math.abs(b.closing) - Math.abs(a.closing) || a.name.localeCompare(b.name));
+  res.set('Cache-Control', 'no-store').json({ from, to, kind, rows, byKind, generatedAt: new Date().toISOString(), allowedKinds: kinds.filter(can) });
+});
+
 const AUDITED = { setStatus: 'booking.status', delBooking: 'booking.deleted', saveBooking: 'booking.saved', addPayment: 'payment.recorded', updatePayment: 'payment.edited', approvePayment: 'payment.approved', rejectPayment: 'payment.rejected', delPayment: 'payment.deleted', saveQuotation: 'quotation.saved', delQuotation: 'quotation.deleted', convertQuotationToBooking: 'quotation.converted_to_booking', createPaylink: 'paylink.created',
   addEntry: 'ledger.entry_posted', delEntry: 'ledger.entry_deleted', delExpense: 'expense.deleted', addExpense: 'expense.added', saveParty: 'party.saved', delParty: 'party.deleted', importData: 'data.imported', saveUser: 'staff.legacy_user_saved', delUser: 'staff.legacy_user_deleted', delVoucher: 'voucher.deleted', delQuery: 'query.deleted', setLogo: 'branding.logo_changed', resetLogo: 'branding.logo_reset' };
 app.post('/api/rpc', auth, (req, res) => {
@@ -127,7 +163,8 @@ app.post('/api/rpc', auth, (req, res) => {
     PM.gate(req.u, op, req.body);
     Mod.gateOp(op, req.body);
     const out = f(req.u, req.body) || {};
-    if (AUDITED[op] && isStaff(req.u)) PM.audit(req.u, AUDITED[op], String(req.body.id || req.body.partyId || req.body.login || out.no || out.id || ''), { op, status: req.body.status, amt: req.body.amt, kind: req.body.kind });
+    const auditedAction = op === 'addPayment' && out.refund ? 'payment.refund' : AUDITED[op];
+    if (auditedAction && isStaff(req.u)) PM.audit(req.u, auditedAction, String(req.body.id || req.body.partyId || req.body.login || out.no || out.id || ''), { op, status: req.body.status, amt: req.body.amt, kind: req.body.kind, refund: op === 'addPayment' ? !!out.refund : undefined, bookingId: op === 'addPayment' ? req.body.bookingId || undefined : undefined });
     save(); res.json({ ok: true, ...out });
   } catch (e) { res.status(e.status || 400).json({ error: e.message, limit: e.limit, seats: e.seats, dup: e.dup, dupNo: e.dupNo, needForce: e.needForce }); }
 });
@@ -320,7 +357,7 @@ app.get('/api/airports', (req, res) => limit('apt:' + req.ip, 240, 6e4) ? res.js
 const dayISO = v => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '');
 const searchGate = kind => (req, res, next) => {
   if (!Mod.enabled(kind === 'hotels' ? 'hotels' : 'flights')) return res.status(403).json({ error: 'This service is currently switched off' });
-  if (req.u.role === 'supplier') return res.sendStatus(403);
+  if (req.u.role === 'supplier' || req.u.role === 'customer') return res.sendStatus(403);
   if (isStaff(req.u) && !PM.can(req.u, kind === 'hotels' ? 'search.hotels' : 'search.flights')) return res.status(403).json({ error: 'You do not have permission to use this search' });
   if (!limit('search:' + req.u.id, 40, 6e4)) return res.status(429).json({ error: 'Too many searches in a short time. Please wait a minute.' });
   next();

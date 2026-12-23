@@ -790,14 +790,16 @@ async function sgNext() {
   const er = $('#sgerr'); er.classList.remove('on'); W.busy = true; const b = $('#nx'); b.disabled = true; b.innerHTML = '<span class="spinner sm"></span>Submitting';
   const d = W.d, docs = {}; Object.entries(W.files).forEach(([k, f]) => { docs[k] = f.data; });
   try { const r = await api('/api/public/signup', { method: 'POST', body: JSON.stringify({ first: d.first.trim(), last: d.last.trim(), email: d.email.trim(), phone: d.cc + dg(d.phone).replace(/^0+/, ''), cnic: d.cnic, company: d.company.trim(), type: d.type, city: d.city.trim(), address: d.address.trim(), website: d.website.trim(), licenceNo: d.licenceNo.trim(), iata: d.iata, years: d.years, volume: d.volume, password: d.pw, terms: d.terms, docs }) });
-    W.done = { ref: r.ref, email: d.email.trim(), company: d.company.trim() }; sessionStorage.removeItem('sg-draft'); W.d.pw = W.d.pw2 = ''; W.files = {}; W.busy = false; viewDone(); scrollTo({ top: 0 }); }
+    W.done = { ref: r.ref, email: d.email.trim(), company: d.company.trim(), emailSent: r.emailSent !== false, warning: r.warning || '' }; sessionStorage.removeItem('sg-draft'); W.d.pw = W.d.pw2 = ''; W.files = {}; W.busy = false; viewDone(); scrollTo({ top: 0 }); }
   catch (e) { W.busy = false; er.textContent = e.message; er.classList.add('on'); er.scrollIntoView({ behavior: 'smooth', block: 'center' }); b.disabled = false; b.textContent = 'Submit application'; if (e.status === 409) { W.step = 0; W.emailState = 'taken'; W.emailMsg = e.message; setTimeout(() => { paintSignup(); const x = $('#sgerr'); x.textContent = e.message; x.classList.add('on'); }, 600); } }
 }
 function viewDone() {
   const r = W.done; document.body.dataset.page = 'signup';
-  $('#view').innerHTML = `<div class="auth"><div class="acard sm"><div class="done"><div class="big">${ic('check')}</div><h2>Application received</h2><p>Thank you, ${esc(r.company)}. Our team will review your documents. You can sign in with <b>${esc(r.email)}</b> once your account is approved.</p>
+  const sent = r.emailSent !== false;
+  $('#view').innerHTML = `<div class="auth"><div class="acard sm"><div class="done"><div class="big">${ic(sent ? 'mail' : 'alert')}</div><h2>${sent ? 'Check your email' : 'Application received'}</h2><p>Thank you, ${esc(r.company)}. ${sent ? 'We sent a verification link to <b>' + esc(r.email) + '</b>. Open it within 48 hours to complete your application.' : 'Your application is saved, but we could not send the verification email right now.'} Our team will review your documents once your email is verified. You can sign in with <b>${esc(r.email)}</b> once your account is approved.</p>
+  ${sent ? '' : `<div class="tipbox" role="alert" style="text-align:left;margin-bottom:14px">${ic('alert')}<div><b>Verification email not sent.</b> ${esc(r.warning || 'Open the status page to request a new verification link.')}</div></div>`}
   <div class="refbox"><div><small>Your reference</small><b>${esc(r.ref)}</b></div><button class="btn out sm" data-a="copyRef" data-v="${esc(r.ref)}">${ic('copy', 'sm')}Copy</button></div>
-  <div class="next"><div><i>1</i><span><b>We check your documents</b>CNIC, photo and company details are reviewed by an administrator.</span></div><div><i>2</i><span><b>Your account is activated</b>Approved partners get an agent account with their own ledger.</span></div><div><i>3</i><span><b>Sign in and search fares</b>Use the email and password you just created.</span></div></div>
+  <div class="next"><div><i>1</i><span><b>Verify your email</b>Open the link we emailed you (valid 48 hours). You can request a new link from the status page.</span></div><div><i>2</i><span><b>We check your documents</b>CNIC, photo and company details are reviewed by an administrator after verification.</span></div><div><i>3</i><span><b>Sign in and search fares</b>Approved partners get an agent account with their own ledger and sign in with their email and password.</span></div></div>
   <div style="display:flex;gap:10px;justify-content:center;margin-top:22px;flex-wrap:wrap"><a class="btn pri" href="#/status">Check status</a><a class="btn out" href="#/">Back to home</a></div></div></div></div>`;
 }
 ACTS.copyRef = async v => { try { await safeCopy(v); toast('Reference copied'); } catch { toast(v); } };
@@ -829,8 +831,21 @@ function viewStatus() {
   <form id="stform" novalidate><label class="fld"><span>Reference <em>*</em></span><div class="inp">${ic('file')}<input id="st-ref" placeholder="AP-XXXXXX" autocapitalize="characters" autocomplete="off" value="${esc((W.done && W.done.ref) || '')}"></div></label><label class="fld"><span>Email used to apply <em>*</em></span><div class="inp">${ic('mail')}<input id="st-em" type="email" placeholder="you@company.com" value="${esc((W.done && W.done.email) || W.d.email || '')}"></div></label><button class="nx" style="width:100%" id="st-go">Check status</button></form><div id="st-out"></div><p class="alt"><a href="#/signup">Start a new application</a></p></div></div>`;
   $('#stform').addEventListener('submit', async e => {
     e.preventDefault(); const b = $('#st-go'), o = $('#st-out'); b.disabled = true; b.innerHTML = '<span class="spinner sm"></span>';
-    try { const r = await api('/api/public/signup/status', { method: 'POST', body: JSON.stringify({ ref: $('#st-ref').value, email: $('#st-em').value }) }); const k = r.status === 'Approved' ? ['a', 'check', 'Approved', 'Your account is active. Sign in with your email and password.'] : r.status === 'Rejected' ? ['r', 'x', 'Not approved', r.reason || 'Please contact the office.'] : ['p', 'clock', 'Under review', 'Our team is checking your documents. You will be able to sign in as soon as it is approved.'];
-      o.innerHTML = `<div class="stbox"><span class="bd ${k[0]}">${ic(k[1], 'sm')}${k[2]}</span><p style="color:var(--tx)">${esc(k[3])}</p><p class="hint" style="margin-top:8px">${esc(r.company)} &middot; ${esc(r.ref)}</p>${r.status === 'Approved' ? '<button class="btn pri" style="margin-top:12px" data-a="login">Sign in</button>' : r.status === 'Rejected' ? '<a class="btn pri" style="margin-top:12px" href="#/signup">Apply again</a>' : ''}</div>`; }
+    try {
+      const r = await api('/api/public/signup/status', { method: 'POST', body: JSON.stringify({ ref: $('#st-ref').value, email: $('#st-em').value }) });
+      const k = r.status === 'Approved' ? ['a', 'check', 'Approved', 'Your account is active. Sign in with your email and password.']
+        : r.status === 'Rejected' ? ['r', 'x', 'Not approved', r.reason || 'Please contact the office.']
+        : r.status === 'Unverified' ? ['p', 'clock', 'Verify your email', 'Open the verification link we emailed to ' + r.email + ' to complete your application. The link is valid for 48 hours and can be used once.' + (r.verifySentAt ? ' Last sent ' + new Date(r.verifySentAt).toLocaleString() + (r.verifyExp ? ' · expires ' + new Date(r.verifyExp).toLocaleString() : '') + '.' : ' No verification email has been delivered yet — request a new link below.')]
+        : ['p', 'check', 'Under review', 'Your email is verified. Our team is checking your documents — you can sign in as soon as your account is approved.'];
+      const resend = r.canResend ? `<div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line,#e4e8f0)"><button class="btn out" type="button" id="st-resend">${ic('send', 'sm')}Resend verification email</button><div class="hint" id="st-rmsg" role="status" style="margin-top:8px"></div></div>` : '';
+      o.innerHTML = `<div class="stbox"><span class="bd ${k[0]}">${ic(k[1], 'sm')}${k[2]}</span><p style="color:var(--tx)">${esc(k[3])}</p><p class="hint" style="margin-top:8px">${esc(r.company)} &middot; ${esc(r.ref)}${r.status === 'Pending' && r.emailVerified ? ' &middot; email verified' : ''}</p>${resend}${r.status === 'Approved' ? '<button class="btn pri" style="margin-top:12px" data-a="login">Sign in</button>' : r.status === 'Rejected' ? '<a class="btn pri" style="margin-top:12px" href="#/signup">Apply again</a>' : ''}</div>`;
+      const rb = $('#st-resend');
+      if (rb) rb.addEventListener('click', async () => {
+        const m = $('#st-rmsg'); rb.disabled = true; m.textContent = 'Sending a new verification link…';
+        try { const rr = await api('/api/public/signup/resend', { method: 'POST', body: JSON.stringify({ ref: r.ref, email: r.email }) }); m.textContent = rr.message || 'Verification email sent.'; rb.textContent = 'Sent — check your inbox'; }
+        catch (e) { m.textContent = e.message; rb.disabled = false; }
+      });
+    }
     catch (x) { o.innerHTML = `<div class="formerr on" style="margin-top:16px">${esc(x.message)}</div>`; }
     b.disabled = false; b.textContent = 'Check status';
   });

@@ -30,7 +30,7 @@ function hOut() {
   return `<div class="stat card hot"><div class="l">Total quote</div><div class="v">${q.totalPkr ? fmt(q.m.total) : '—'}</div><div class="s">${q.travellers.total} traveller(s) · ${q.totalPkr ? fmt(q.m.per) + ' per person' : 'complete the form to price'}${q.totalSar ? ' · SAR ' + fnum(q.totalSar) : ''}</div></div>
   <div class="card cp" style="margin-top:12px">${has ? lineRows(q) + `<div class="row sb" style="border-top:1px solid var(--line);margin-top:8px;padding-top:8px"><span>Subtotal</span><b class="num">${fnum(q.totalPkr)}</b></div>${q.m.margin ? `<div class="row sb"><span>Margin</span><b class="num">${fnum(q.m.margin)}</b></div>` : ''}` : '<div class="mute">Choose hotels, dates and a visa option to build the quote.</div>'}</div>
   ${q.issues.length ? `<div class="warnbox" style="margin-top:12px"><ul>${q.issues.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>` : ''}
-  <div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn" data-act="calcCopy" ${has ? '' : 'disabled'}>${ic('copy', 'sm')}Copy</button><a class="btn wa" target="_blank" rel="noopener" href="${has ? waLinkTo(UI.calcTxt) : '#'}">${ic('wa', 'sm')}WhatsApp</a><button class="btn" data-act="calcPrint" ${has ? '' : 'disabled'}>${ic('print', 'sm')}Print</button>${has ? `<button class="btn pri" data-act="hcBook">${ic('plus', 'sm')}Create booking</button>` : ''}${has && isAgent() ? `<button class="btn" data-act="hcQuery">${ic('bell', 'sm')}Ask office to confirm</button>` : ''}</div>`;
+  <div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn" data-act="calcCopy" ${has ? '' : 'disabled'}>${ic('copy', 'sm')}Copy</button><a class="btn wa" target="_blank" rel="noopener" href="${has ? waLinkTo(UI.calcTxt) : '#'}">${ic('wa', 'sm')}WhatsApp</a><button class="btn" data-act="calcPrint" ${has ? '' : 'disabled'}>${ic('print', 'sm')}Print</button>${has ? `<button class="btn" data-act="calcQuote" data-a="hotel">${ic('file', 'sm')}Save as quotation</button><button class="btn pri" data-act="hcBook">${ic('plus', 'sm')}Create booking</button>` : ''}${has && isAgent() ? `<button class="btn" data-act="hcQuery">${ic('bell', 'sm')}Ask office to confirm</button>` : ''}</div>`;
 }
 const cnt = (k, v, min = 0) => `<div class="cnt"><button type="button" data-act="hcStep" data-a="${k}|-1|${min}" aria-label="Decrease">−</button><output>${v}</output><button type="button" data-act="hcStep" data-a="${k}|1|${min}" aria-label="Increase">+</button></div>`;
 function stayCard(label, key, s, city, idx) {
@@ -117,7 +117,7 @@ function calcOut() {
   return `<div class="stat card hot"><div class="l">Total quote</div><div class="v">${fmt(r.total)}</div><div class="s">${r.heads} traveller(s) · ${fmt(r.heads ? r.total / r.heads : 0)} per person</div></div>
   <div class="card cp" style="margin-top:12px">${r.L.length ? r.L.map(l => `<div class="row sb"><span>${esc(l.label)} <span class="sub">${l.qty} × ${fnum(l.unit)}</span></span><b class="num">${fnum(l.qty * l.unit)}</b></div>`).join('') + `<div class="row sb" style="border-top:1px solid var(--line);margin-top:8px;padding-top:8px"><span>Subtotal</span><b class="num">${fnum(r.base)}</b></div>${r.margin ? `<div class="row sb"><span>Margin</span><b class="num">${fnum(r.margin)}</b></div>` : ''}` : '<div class="mute">Enter travellers and prices to build a quote.</div>'}</div>
   ${over ? `<div class="warnbox" style="margin-top:12px">Only ${g.seats} seat(s) left on this group, the quote is for ${r.heads}.</div>` : ''}
-  <div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn" data-act="calcCopy" ${r.L.length ? '' : 'disabled'}>${ic('copy', 'sm')}Copy</button><a class="btn wa" target="_blank" rel="noopener" href="${r.L.length ? waLinkTo(UI.calcTxt) : '#'}">${ic('wa', 'sm')}WhatsApp</a><button class="btn" data-act="calcPrint" ${r.L.length ? '' : 'disabled'}>${ic('print', 'sm')}Print</button>${r.heads ? `<button class="btn pri" data-act="calcBook">${ic('plus', 'sm')}Create booking</button>` : ''}</div>`;
+  <div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn" data-act="calcCopy" ${r.L.length ? '' : 'disabled'}>${ic('copy', 'sm')}Copy</button><a class="btn wa" target="_blank" rel="noopener" href="${r.L.length ? waLinkTo(UI.calcTxt) : '#'}">${ic('wa', 'sm')}WhatsApp</a><button class="btn" data-act="calcPrint" ${r.L.length ? '' : 'disabled'}>${ic('print', 'sm')}Print</button>${r.L.length ? `<button class="btn" data-act="calcQuote" data-a="group">${ic('file', 'sm')}Save as quotation</button>` : ''}${r.heads ? `<button class="btn pri" data-act="calcBook">${ic('plus', 'sm')}Create booking</button>` : ''}</div>`;
 }
 const numIn = (k, v) => `<input type="number" min="0" value="${v || ''}" data-inp="calc" data-k="${k}" placeholder="0">`;
 INP.calc = (v, t) => { const [a, b] = t.dataset.k.split('.'), c = cc(); if (b) c[a][b] = +v || 0; else c[a] = ['mv', 'visa', 'trans', 'inf', 'infp'].includes(a) ? +v || 0 : v; $('#calcout').innerHTML = calcOut(); };
@@ -157,4 +157,37 @@ ACT.calcCopy = () => safeCopy((UI.calcTxt || '').replace(/\*/g, '')).then(() => 
 ACT.calcPrint = () => {
   const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to print', true);
   const co = S.company || {}; w.document.write(`<!DOCTYPE html><title>Quote</title><body style="font:14px/1.6 system-ui;max-width:640px;margin:30px auto;padding:0 18px"><img src="${logoUrl()}" width="90" alt=""><h2>${esc(co.name || '')}</h2><pre style="white-space:pre-wrap;font:inherit">${esc((UI.calcTxt || '').replace(/\*/g, ''))}</pre><p style="color:#666;font-size:12px">${esc(co.phone || '')} ${esc(co.email || '')}<br>Prices are indicative and subject to availability.</p><script>onload=()=>print()<\/script>`); w.document.close();
+};
+/* ---------- save a calculator result as an editable quotation ---------- */
+const r2q = n => Math.round((+n || 0) * 100) / 100;
+function calcQuotePayload(kind, d) {
+  const base = { customer: { name: d.name, phone: d.phone || '', email: d.email || '', address: '', company: '' }, currency: 'PKR', quoteDate: todayISO(), validUntil: addDays(todayISO(), 7), reference: '', status: 'Draft', destination: 'Makkah & Madinah', included: [], excluded: [], customFields: [], discount: 0, taxPct: 0, commissionPct: Math.max(0, Math.min(100, +d.commissionPct || 0)), terms: 'Prices are subject to availability until confirmed. Names and passport details must match travel documents.', notes: '', travellers: [], travelDetails: {}, partyId: '' };
+  if (kind === 'hotel') {
+    const q = hQuote(), s = hc(), f = q.totalPkr ? q.m.total / q.totalPkr : 1;
+    const items = q.lines.map(l => {
+      const sell = l.pkr * f;
+      if (l.kind === 'hotel') { const st = l.stay, nights = +st.nights || 0, rooms = +st.rooms || 1, units = nights * rooms; return { category: 'hotel', title: st.hotelName || l.label, description: l.detail || '', details: { city: st.city, checkIn: st.cin, checkOut: st.cout, rooms, roomType: st.roomName || '', mealPlan: '' }, qty: units || 1, unit: 'room-nights', unitPrice: units ? r2q(sell / units) : r2q(sell) }; }
+      if (l.kind === 'visa') return { category: 'visa', title: 'Umrah visa - ' + l.label, description: l.detail || '', details: { vtype: 'Umrah', entry: 'Single' }, qty: l.qty, unit: 'person', unitPrice: r2q(sell / (l.qty || 1)) };
+      if (l.kind === 'transport') { const tt = q.transports[+String(l.id).slice(2)]; return { category: 'transport', title: l.label, description: l.detail || '', details: { route: l.label, vehicle: tt && tt.vehicle ? tt.vehicle.name : '', roundTrip: !!(tt && tt.roundTrip) }, qty: 1, unit: 'trip', unitPrice: r2q(sell) }; }
+      return { category: 'flight', title: 'Flights', description: l.detail || '', details: {}, qty: l.qty || 1, unit: 'person', unitPrice: r2q(sell / (l.qty || 1)) };
+    });
+    const T = q.travellers;
+    return { ...base, paxCount: Math.max(1, T.total || 1), items, notes: 'Built in the Umrah calculator - ' + [T.adults + ' adult(s)', T.children ? T.children + ' child(ren)' : '', T.infants ? T.infants + ' infant(s)' : ''].filter(Boolean).join(', ') };
+  }
+  const r = calcLines(), c = cc(), g = (S.groups || []).find(x => x.id === c.gid), f = r.base ? r.total / r.base : 1;
+  const items = r.L.map(l => ({ category: l.type === 'package' ? 'package' : l.type === 'visa' ? 'visa' : l.type === 'transport' ? 'transport' : 'other', title: l.label, description: l.type === 'package' && g ? g.airline + ' departure ' + fdate(g.dep) + ' - ' + g.n + ' nights' : '', qty: l.qty, unit: 'person', unitPrice: r2q(l.unit * f), details: l.type === 'package' && g ? { code: g.id, airline: g.airline } : {} }));
+  const travelDetails = g ? { airline: g.airline, flightNo: (g.out && g.out.fn) || '', returnFlightNo: (g.inb && g.inb.fn) || '', departureDate: g.dep, returnDate: g.ret } : {};
+  return { ...base, paxCount: Math.max(1, r.heads || 1), items, travelDetails, notes: 'Built in the group package calculator' + (g ? ' (' + g.airline + ' - ' + g.n + ' nights)' : '') };
+}
+ACT.calcQuote = kind => {
+  if (!['admin', 'staff', 'agent'].includes(S.user && S.user.role)) return toast('Not allowed', true);
+  openModal({ title: 'Save as quotation', body: `<div class="g1">${fld('Customer / lead name *', '<input id="cq-n" autocomplete="off">')}<div class="g2">${fld('Phone / WhatsApp', '<input id="cq-p" type="tel">')}${fld('Email', '<input id="cq-e" type="email">')}</div>${fld('Commission (%)', '<input id="cq-c" type="number" min="0" max="100" step="0.01" value="0">')}<p class="hint">This saves the current calculator result as a draft quotation that you can edit, print and send. ${isAgent() ? 'It is saved under your agent account; the office converts accepted quotes into bookings.' : ''} Customer and traveller details can be completed in the quotation studio.</p></div>`, foot: `<button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn pri" data-act="calcQuoteSave" data-a="${esc(kind)}">Save quotation</button>` });
+};
+ACT.calcQuoteSave = async (kind, b) => {
+  const name = (val('cq-n') || '').trim(); if (!name) return toast('Enter the customer name', true);
+  const payload = calcQuotePayload(kind, { name, phone: val('cq-p'), email: val('cq-e'), commissionPct: val('cq-c') });
+  if (!payload.items.length) return toast('Nothing to quote yet - complete the calculator first', true);
+  if (b) busy(b, true);
+  try { const r = await rpc('saveQuotation', payload); toast('Quotation ' + r.no + ' saved'); closeModal(); await refresh(); go('quotationform', r.id); }
+  catch (e) { toast(e.message, true); if (b) busy(b, false); }
 };

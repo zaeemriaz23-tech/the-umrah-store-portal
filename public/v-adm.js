@@ -1,7 +1,7 @@
 /* Reports & expenses, settings, assistant */
 'use strict';
 /* ======================= REPORTS ======================= */
-const RF = () => UI.rep || (UI.rep = { from: todayISO().slice(0, 8) + '01', to: todayISO(), tab: 'overview' });
+const RF = () => UI.rep || (UI.rep = { from: todayISO().slice(0, 8) + '01', to: todayISO(), tab: 'overview', lkind: 'all' });
 function repData() {
   const f = RF(), bs = (S.bookings || []).filter(b => live(b) && b.created >= f.from && b.created <= f.to), ex = (S.expenses || []).filter(e => e.date >= f.from && e.date <= f.to);
   const pay = (S.payments || []).filter(p => p.status === 'Approved' && p.date >= f.from && p.date <= f.to);
@@ -23,13 +23,44 @@ VIEWS.reports = {
     return `<div class="ph"><div><h1>Profit & reports</h1><p>${fdate(f.from)} – ${fdate(f.to)} · ${d.bs.length} booking(s)</p></div><div class="sp">${can('reports.export') ? `<button class="btn" data-act="repCsv">${ic('download')}Export</button>` : ''}<button class="btn" data-act="ledPrint">${ic('print')}Print</button></div></div>
     <div class="fb no-print"><div class="fld"><span>From</span><input type="date" value="${f.from}" data-chg="repF" data-k="from"></div><div class="fld"><span>To</span><input type="date" value="${f.to}" data-chg="repF" data-k="to"></div><div class="qk">${preset('This month', mStart, ym)}${preset('Last month', lm[0], lm[1])}${preset('This year', yStart, ym)}${preset('Last 30 days', addDays(ym, -30), ym)}</div></div>
     <div class="stats"><div class="card stat hot"><div class="l">Net profit</div><div class="v">${fmt(d.net)}</div><div class="s">after ${fmt(d.exp)} expenses</div></div><div class="card stat"><div class="l">Sales</div><div class="v">${fmt(d.sales)}</div><div class="s">${d.bs.length} bookings</div></div><div class="card stat"><div class="l">Supplier cost</div><div class="v">${fmt(d.cost)}</div></div><div class="card stat"><div class="l">Gross profit</div><div class="v">${fmt(d.gross)}</div><div class="s">margin ${mg(d.sales, d.cost)}</div></div><div class="card stat"><div class="l">Collected</div><div class="v">${fmt(sum(d.pay.filter(p => p.dir === 'in'), p => p.amt))}</div><div class="s">approved receipts</div></div></div>
-    <div class="tabs no-print" style="margin-bottom:14px">${[['overview', 'Overview'], ['category', 'By category'], ['agent', 'By agent'], ['type', 'By service'], ['supplier', 'Suppliers'], ['expenses', 'Expenses']].map(x => `<button class="${t === x[0] ? 'on' : ''}" data-act="repTab" data-a="${x[0]}">${x[1]}</button>`).join('')}</div>
+    <div class="tabs no-print" style="margin-bottom:14px">${[['overview', 'Overview'], ['category', 'By category'], ['agent', 'By agent'], ['type', 'By service'], ['supplier', 'Suppliers'], ['expenses', 'Expenses'], ['ledger', 'Ledger summary']].map(x => `<button class="${t === x[0] ? 'on' : ''}" data-act="repTab" data-a="${x[0]}">${x[1]}</button>`).join('')}</div>
     ${t === 'overview' ? `<div class="gm"><div class="card"><div class="ch"><h3>Sales - last 6 months</h3></div><div class="cp">${chart(monthSeries())}</div></div><div class="card"><div class="ch"><h3>Top agents</h3></div>${d.agent.slice(0, 6).map(r => `<div class="item"><div class="mid"><b>${esc(P(r.k).name)}</b><div class="sub">${r.n} booking(s)</div></div><b class="num">${fshortM(r.sell)}</b></div>`).join('') || '<div class="cp mute">No sales in this period.</div>'}</div></div>`
       : t === 'category' ? rtable(d.cat, r => r.k, 'Category') : t === 'agent' ? rtable(d.agent, r => P(r.k).name, 'Agent / customer') : t === 'type' ? rtable(d.type, r => SVC[r.k].label, 'Service')
       : t === 'supplier' ? `<div class="card tw"><table class="t"><thead><tr><th>Supplier</th><th class="r">Service lines</th><th class="r">Cost in period</th><th class="r">Paid in period</th><th class="r">Payable balance</th></tr></thead><tbody>${(S.parties || []).filter(p => p.kind === 'supplier').map(p => { const r = d.sup.find(x => x.k == p.id) || { n: 0, cost: 0 }; return `<tr class="click" data-act="goAcc" data-a="${p.id}"><td><b>${esc(p.name)}</b></td><td class="r num">${r.n}</td><td class="r num">${fnum(r.cost)}</td><td class="r num">${fnum(sum(d.pay.filter(x => x.partyId == p.id && x.dir === 'out'), x => x.amt))}</td><td class="r num"><b>${fnum(p.bal)}</b></td></tr>`; }).join('')}</tbody></table></div>`
+      : t === 'ledger' ? `<div class="fb no-print" style="margin-bottom:12px"><div class="fld"><span>Account type</span><select data-chg="repF" data-k="lkind">${opts([['all', 'All account types'], ['agent', 'Agents'], ['customer', 'Customers'], ['supplier', 'Suppliers']], f.lkind || 'all')}</select></div><div class="qk"><span class="hint">Uses the From / To date range above. Click Statement on any account to print it or save it as PDF.</span></div></div><div id="led-sum">${UI.ledSum && UI.ledSum.key === ledSumKey() ? ledSumHtml() : '<div class="card cp"><span class="spin dk"></span></div>'}</div>`
       : expensesTab(d)}`;
-  }
+  },
+  mount() { if (RF().tab === 'ledger') ledSumLoad(); }
 };
+/* ---------- ledger summary (all accounts, date-to-date) ---------- */
+const ledSumKey = () => { const f = RF(); return [f.from || '', f.to || '', f.lkind || 'all'].join('|'); };
+async function ledSumLoad() {
+  const f = RF(), key = ledSumKey(), box = $('#led-sum'); if (!box) return;
+  if (!UI.ledSum || UI.ledSum.key !== key) box.innerHTML = '<div class="card cp"><span class="spin dk"></span></div>';
+  try {
+    const r = await api('/api/reports/ledger-summary?' + new URLSearchParams({ from: f.from || '', to: f.to || '', kind: f.lkind || 'all' }).toString());
+    if (ledSumKey() !== key) return;
+    UI.ledSum = { key, data: r };
+    const b = $('#led-sum'); if (b) b.innerHTML = ledSumHtml();
+  } catch (e) {
+    if (ledSumKey() === key) { const b = $('#led-sum'); if (b) b.innerHTML = `<div class="warnbox">${ic('alert')}<span>${esc(e.message)}</span></div>`; }
+  }
+}
+function ledSumHtml() {
+  const d = UI.ledSum && UI.ledSum.key === ledSumKey() ? UI.ledSum.data : null;
+  if (!d) return '<div class="card cp"><span class="spin dk"></span></div>';
+  const kinds = [['agent', 'Agents', 'receivable'], ['customer', 'Customers', 'receivable'], ['supplier', 'Suppliers', 'payable']];
+  const cards = kinds.filter(k => d.byKind && d.byKind[k[0]]).map(([k, label, side]) => { const t = d.byKind[k]; return `<div class="card stat"><div class="l">${label} · ${side} (closing)</div><div class="v">${fmt(t.closing)}</div><div class="s">${t.accounts} account(s) · opening ${fnum(t.opening)} · dr ${fnum(t.dr)} · cr ${fnum(t.cr)}</div></div>`; }).join('');
+  const qp = new URLSearchParams(); if (d.from) qp.set('from', d.from); if (d.to) qp.set('to', d.to); const qs = qp.toString() ? '?' + qp.toString() : '';
+  const rows = d.rows || [];
+  return `<div class="row sb" style="margin-bottom:12px;flex-wrap:wrap;gap:8px"><b>${rows.length} account(s)${d.from || d.to ? ' · ' + (d.from ? fdate(d.from) : 'start') + ' to ' + (d.to ? fdate(d.to) : 'today') : ''}</b><div class="row" style="gap:8px"><button class="btn sm" data-act="ledSumXls">${ic('download', 'sm')}Excel</button><button class="btn sm" data-act="ledSumCsv">${ic('download', 'sm')}CSV</button></div></div>
+  <div class="stats" style="margin-bottom:14px">${cards || '<div class="card"><span class="mute">No ledgers are available for your permissions.</span></div>'}</div>
+  <div class="card tw"><table class="t"><thead><tr><th>Account</th><th>Type</th><th class="r">Opening</th><th class="r">Debit</th><th class="r">Credit</th><th class="r">Closing</th><th class="r">Entries</th><th></th></tr></thead><tbody>${rows.length ? rows.map(x => `<tr><td><a href="#/account/${x.id}"><b>${esc(x.name)}</b></a>${x.active === false ? ' <span class="bdg gray">inactive</span>' : ''}<div class="sub">${esc([x.phone, x.city].filter(Boolean).join(' · '))}</div></td><td><span class="tag">${esc(x.kind === 'customer' ? 'B2C customer' : x.kind)}</span></td><td class="r num">${fnum(x.opening)}</td><td class="r num">${fnum(x.dr)}</td><td class="r num">${fnum(x.cr)}</td><td class="r num"><b>${fnum(x.closing)}</b></td><td class="r num">${x.count}</td><td class="r"><a class="btn sm" target="_blank" rel="noopener" href="/statement/${x.id}${qs}">${ic('file', 'sm')}Statement</a></td></tr>`).join('') : '<tr><td colspan="8" class="mute" style="text-align:center;padding:24px">No accounts in this selection.</td></tr>'}</tbody></table></div>
+  <p class="hint" style="margin-top:10px">Closing is the balance at ${d.to ? fdate(d.to) : 'today'}: for agents and customers a positive balance is receivable (owed to the office), for suppliers a positive balance is payable (owed to the supplier). Opening carries forward every entry dated before ${d.from ? fdate(d.from) : 'the period'}.</p>`;
+}
+const ledSumData = () => UI.ledSum && UI.ledSum.key === ledSumKey() ? UI.ledSum.data : null;
+ACT.ledSumXls = () => { const d = ledSumData(); if (!d) return toast('Ledger summary is still loading', true); const rows = d.rows || []; downloadXLS('ledger-summary-' + (d.from || 'start') + '_' + (d.to || todayISO()) + '.xls', [['Account', 'Type', 'Phone', 'City', 'Opening', 'Debit', 'Credit', 'Closing', 'Entries'], ...rows.map(x => [x.name, x.kind, x.phone || '', x.city || '', +x.opening || 0, +x.dr || 0, +x.cr || 0, +x.closing || 0, x.count || 0])], 'Ledger summary · ' + (d.from || 'start') + ' to ' + (d.to || todayISO())); };
+ACT.ledSumCsv = () => { const d = ledSumData(); if (!d) return toast('Ledger summary is still loading', true); const rows = d.rows || []; downloadCSV('ledger-summary-' + (d.from || 'start') + '_' + (d.to || todayISO()) + '.csv', [['Account', 'Type', 'Phone', 'City', 'Opening', 'Debit', 'Credit', 'Closing', 'Entries'], ...rows.map(x => [x.name, x.kind, x.phone || '', x.city || '', x.opening, x.dr, x.cr, x.closing, x.count])]); };
 function expensesTab(d) {
   const byCat = {}; d.ex.forEach(e => { byCat[e.cat] = (byCat[e.cat] || 0) + e.amt; }), mx = Math.max(1, ...Object.values(byCat));
   return `<div class="row sb" style="margin-bottom:12px"><b>${fmt(d.exp)} in ${d.ex.length} expense(s)</b>${can('expenses.create') ? `<button class="btn pri" data-act="exNew">${ic('plus')}Add expense</button>` : ''}</div><div class="gm"><div class="card">${d.ex.length ? `<div class="tw"><table class="t"><thead><tr><th>Date</th><th>Category</th><th>Note</th><th class="r">Amount</th><th></th></tr></thead><tbody>${[...d.ex].sort((a, b) => b.date < a.date ? -1 : 1).map(e => `<tr><td class="num">${fdate(e.date)}</td><td><span class="tag">${esc(e.cat)}</span></td><td>${esc(e.note)}<div class="sub">${esc(e.id)} · ${esc(e.by)}</div></td><td class="r num"><b>${fnum(e.amt)}</b></td><td class="r">${can('expenses.delete') ? `<button class="btn sm ghost" data-act="exDel" data-a="${esc(e.id)}">${ic('trash', 'sm')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : empty('receipt', 'No expenses in this period', 'Record rent, salaries, marketing and other costs to see true net profit.', `<button class="btn pri" data-act="exNew">Add expense</button>`)}</div>

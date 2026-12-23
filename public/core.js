@@ -24,7 +24,14 @@ const initials = n => String(n || '?').split(/\s+/).slice(0, 2).map(w => w[0]).j
 const sum = (a, f) => a.reduce((s, x) => s + (+f(x) || 0), 0);
 const uniq = a => [...new Set(a)];
 const csvCell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-const downloadCSV = (name, rows) => { const b = new Blob(['\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\n')], { type: 'text/csv' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+const downloadCSV = (name, rows) => { const b = new Blob(['\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+/* Real Excel workbook export (HTML-table .xls opens in Excel, LibreOffice and Google Sheets with number cells preserved). */
+const downloadXLS = (name, rows, title) => {
+  if (!/\.xls$/i.test(name)) name = name.replace(/\.[a-z0-9]+$/i, '') + '.xls';
+  const cell = v => { if (v == null || v === '') return '<td></td>'; const n = typeof v === 'number' ? v : (/^-?\d+(\.\d+)?$/.test(String(v).trim()) && String(v).length < 16 ? +v : NaN); return Number.isFinite(n) ? `<td x:num="${n}">${n}</td>` : `<td style="mso-number-format:'\\@'">${esc(v)}</td>`; };
+  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(title || name)}</title><style>td,th{font-family:Calibri,Arial,sans-serif;font-size:11pt;vertical-align:top}th{background:#073526;color:#fff;font-weight:700;text-align:left;padding:6px 8px;border:1px solid #cfd8d2}td{padding:5px 8px;border:1px solid #dce5df}</style></head><body><table>${rows.map((r, i) => `<tr>${r.map(v => i === 0 ? `<th>${esc(v == null ? '' : v)}</th>` : cell(v)).join('')}</tr>`).join('')}</table></body></html>`;
+  const b = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel;charset=utf-8' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+};
 const debounce = (f, ms = 180) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; };
 
 /* ---------- icons ---------- */
@@ -115,6 +122,7 @@ const role = () => (S.user && S.user.role) || '';
 const isAdmin = () => role() === 'admin';
 const isStaff = () => role() === 'admin' || role() === 'staff';
 const isAgent = () => role() === 'agent';
+const isCustomer = () => role() === 'customer';
 const isSup = () => role() === 'supplier';
 const canApprove = () => !!(S.flags && S.flags.canApprove);
 const can = k => isAdmin() || (S.perms || []).includes(k);
@@ -134,7 +142,7 @@ const SVC = {
   visa: { label: 'Visa', ic: 'passport', c: '#6d28d9' }, hotel: { label: 'Hotel', ic: 'hotel', c: '#0f7a4f' }, transport: { label: 'Transport', ic: 'bus', c: '#b54708' },
   flight: { label: 'Flight', ic: 'plane', c: '#175cd3' }, package: { label: 'Package', ic: 'dome', c: '#8c6a1f' }, other: { label: 'Other', ic: 'briefcase', c: '#475467' }
 };
-const STAT = { Pending: 'amber', Confirmed: 'green', Cancelled: 'gray', Approved: 'green', Rejected: 'red', Initiated: 'gray', Failed: 'red', Open: 'amber', Quoted: 'blue', Accepted: 'green', Booked: 'green', Expired: 'red', Closed: 'gray', Paid: 'green' };
+const STAT = { Pending: 'amber', Confirmed: 'green', Cancelled: 'gray', Approved: 'green', Rejected: 'red', Initiated: 'gray', Failed: 'red', Open: 'amber', Quoted: 'blue', Accepted: 'green', Booked: 'green', Expired: 'red', Closed: 'gray', Paid: 'green', Unverified: 'amber', 'Part paid': 'amber', Unpaid: 'red', 'Refund due': 'red', 'No charge': 'gray', Overpaid: 'blue' };
 const badge = (s, label) => `<span class="bdg ${STAT[s] || 'gray'}">${esc(label || s)}</span>`;
 const LABEL = { Expired: 'Auto-rejected', Confirmed: 'Approved', Pending: 'Pending approval' };
 const sbadge = s => badge(s, LABEL[s] || s);
@@ -189,16 +197,18 @@ const go = (...p) => { const h = '#/' + p.map(encodeURIComponent).join('/'); if 
 window.addEventListener('hashchange', () => { closeModal(); $('.side') && $('.side').classList.remove('open'); renderView(); window.scrollTo(0, 0); });
 
 function nav() {
-  const pend = isStaff() ? (S.bookings || []).filter(b => b.status === 'Pending').length : 0, pq = isStaff() ? (S.queries || []).filter(q => q.status === 'Open').length : isAgent() ? (S.queries || []).filter(q => q.status === 'Quoted').length : 0;
-  const pp = isStaff() ? (S.payments || []).filter(p => p.status === 'Pending').length : 0;
+  const pendAll = (S.bookings || []).filter(b => b.status === 'Pending').length;
+  const pend = isStaff() || isAgent() || isCustomer() ? pendAll : 0, pq = isStaff() ? (S.queries || []).filter(q => q.status === 'Open').length : (isAgent() || isCustomer()) ? (S.queries || []).filter(q => q.status === 'Quoted').length : 0;
+  const pp = isStaff() || isAgent() || isCustomer() ? (S.payments || []).filter(p => p.status === 'Pending').length : 0;
   const items = isSup() ? [['SECTION', 'Work'], ['home', 'Overview', 'home'], ['bookings', 'Services', 'briefcase'], ['account/' + S.user.pid, 'My ledger', 'book'], ['SECTION', 'Help'], ['support', 'Help & support', 'ticket', tkBadge()]]
+    : isCustomer() ? [['SECTION', 'Work'], ['home', 'Overview', 'home'], ['bookings', 'My bookings', 'briefcase', pend || ''], ['queries', 'Queries', 'bell', pq || ''], ['SECTION', 'Money'], ['account/' + S.user.pid, 'My ledger', 'book'], ['payments', 'Payments', 'wallet', pp || ''], ['SECTION', 'Help'], ['support', 'Help & support', 'ticket', tkBadge()]]
     : isStaff() ? (() => {
       const w = [can('agents.create') && ['applications', 'Partner applications', 'users', S.appsPending || ''], can('dashboard.view') && ['home', 'Overview', 'home'], canAny(...VPERM.bookings) && ['bookings', 'Bookings', 'briefcase', pend || ''], can('queries.view') && ['queries', 'Queries', 'bell', pq || ''], can('quotations.view') && ['quotations', 'Quotations', 'file'], can('chat.view') && ['chat', 'Live chat', 'chat', typeof chatBadge === 'function' ? chatBadge() : ''], (can('promos.view') || can('promos.edit')) && ['promos', 'Promotions', 'tag'], can('support.view') && ['support', 'Support tickets', 'ticket', tkBadge()], canAny(...VPERM.search) && ['search', 'Hotels', 'search'], can('groups.view') && ['groups', 'Group packages', 'layers'], can('calculator.view') && ['calculator', 'Umrah calculator', 'terminal'], can('transport.view') && ['transport', 'Transport booking', 'bus']].filter(Boolean);
       const m = [can('rates.view') && ['rates', 'Rates & inventory', 'tag'], canAny(...VPERM.accounts) && ['accounts', 'Accounts & ledgers', 'users'], can('payments.view') && ['payments', 'Payments', 'wallet', pp || ''], canAny(...VPERM.banking) && ['banking', 'Bank accounts', 'card'], can('reports.view') && ['reports', 'Profit & reports', 'chart']].filter(Boolean);
       const a = [isAdmin() && ['admin', 'Admin centre', 'grid'], canAny(...VPERM.staff) && ['staff', 'Staff & access', 'shield'], (isAdmin() || can('assistant.groups') || can('assistant.use')) && ['assistant', 'AI assistant', 'spark'], canAny(...VPERM.settings) && ['settings', 'Settings', 'settings']].filter(Boolean);
       return [['SECTION', 'Work'], ...w, ...(m.length ? [['SECTION', 'Money'], ...m] : []), ...(a.length ? [['SECTION', 'Admin'], ...a] : [])];
     })()
-    : [['SECTION', 'Work'], ['home', 'Overview', 'home'], ['bookings', 'My bookings', 'briefcase', pend || ''], ['queries', 'Queries', 'bell', pq || ''], ['search', 'Hotels', 'search'], ['groups', 'Group packages', 'layers'], ['calculator', 'Umrah calculator', 'terminal'], ['transport', 'Transport booking', 'bus'],
+    : [['SECTION', 'Work'], ['home', 'Overview', 'home'], ['bookings', 'My bookings', 'briefcase', pend || ''], ['queries', 'Queries', 'bell', pq || ''], ['quotations', 'My quotations', 'file'], ['search', 'Hotels', 'search'], ['groups', 'Group packages', 'layers'], ['calculator', 'Umrah calculator', 'terminal'], ['transport', 'Transport booking', 'bus'],
       ['SECTION', 'Money'], ['account/' + S.user.pid, 'My ledger', 'book'], ['payments', 'Payments', 'wallet', pp || ''], ['banking', 'Bank accounts', 'card'],
       ['SECTION', 'Help'], ['support', 'Help & support', 'ticket', tkBadge()]];
   const cur = route(), on = (k) => (k === cur.name || (k.split('/')[0] === 'account' && cur.name === 'account' && cur.args[0] == k.split('/')[1]) || (k === 'accounts' && cur.name === 'account' && isStaff()) || (k === 'bookings' && ['booking', 'bookingform'].includes(cur.name)));
@@ -242,7 +252,7 @@ function renderView() {
 /* ---------- login ---------- */
 function loginHtml() {
   const co = S.company || {};
-  return `<div class="login"><div class="lcard"><img class="login-logo" src="/brand/logo?s=full&v=${S.logoV || 0}" srcset="/brand/logo?s=full&r=2&v=${S.logoV || 0} 2x" width="220" height="131" alt="${esc(co.name || 'The Umrah Store')}" style="width:min(220px,70%);height:auto;margin:0 auto 6px;display:block"><h1>Sign in</h1><p class="mute">Agents, suppliers and staff portal</p>
+  return `<div class="login"><div class="lcard"><img class="login-logo" src="/brand/logo?s=full&v=${S.logoV || 0}" srcset="/brand/logo?s=full&r=2&v=${S.logoV || 0} 2x" width="220" height="131" alt="${esc(co.name || 'The Umrah Store')}" style="width:min(220px,70%);height:auto;margin:0 auto 6px;display:block"><h1>Sign in</h1><p class="mute">Agents, customers, suppliers and staff portal</p>
   <div class="g1">${fld('Username', '<input id="lg-user" autocomplete="username" data-enter="login">')}${fld('Password', '<input id="lg-pass" type="password" autocomplete="current-password" data-enter="login">')}</div>
   <div class="lerr" id="lg-err"></div><button class="btn pri lg w100" data-act="login">Sign in</button><a class="bklink" href="/bank-accounts" target="_blank">View our bank accounts</a></div><div class="lfoot">${esc(co.name || '')} &middot; ${esc([co.phone, co.email].filter(Boolean).join(' · '))}</div></div>`;
 }
@@ -273,13 +283,23 @@ const slaChip = due => { const t = slaText(due); return `<span class="sla ${t.c}
 /* ---------- boot ---------- */
 /* Start as soon as the page structure is ready - never wait for fonts or images (the window "load" event waits for them, which left the app blank on slow phones). */
 (function () {
-  let started = false;
+  let started = false, tries = 0;
+  function bootFail(retry) {
+    const root = $('#root'); if (!root) return;
+    root.innerHTML = `<div class="login"><div class="lcard"><div class="bootoff">${ic('alert', 'lg')}</div><h1>Connection problem</h1><p class="mute" style="margin:8px 0 16px">We could not reach the server to load your portal. Check your internet connection and try again. Your data is safe.</p>${retry ? '<p class="sub" id="boot-retry-msg">Retrying automatically…</p>' : ''}<button class="btn pri lg w100" data-act="bootRetry" style="margin-top:10px">Try again</button></div></div>`;
+  }
   async function boot() {
     if (started) return; started = true;
-    try { await load(); } catch { /* show login */ }
+    try { await load(); tries = 0; }
+    catch (e) {
+      started = false; tries++;
+      if (tries <= 2) { bootFail(true); setTimeout(() => { const m = $('#boot-retry-msg'); if (m) boot(); }, 2500 * tries); return; }
+      bootFail(false); return;
+    }
     document.title = (S.company && S.company.name ? S.company.name + ' · ' : '') + 'Operations';
     renderRoot();
   }
+  ACT.bootRetry = () => { tries = 0; const root = $('#root'); if (root) root.innerHTML = '<div class="login"><div class="lcard"><span class="spin dk"></span></div></div>'; boot(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   window.addEventListener('load', boot);
 })();

@@ -1,0 +1,54 @@
+/* The Umrah Store — theme layer, loaded last after every page stylesheet.
+   Visual polish only: focus rings, motion, scrollbars and print cleanup. No layout or behaviour changes. */
+:root { --tus-focus: #0a7a55; --tus-ease: cubic-bezier(.2, .7, .2, 1); }
+
+::selection { background: #0a7a55; color: #fff; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+
+/* Keyboard focus that is clearly visible on both the portal shell and the public site. */
+:where(a, button, .btn, [role="button"], input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--tus-focus);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+:where(input, select, textarea):focus-visible { outline-offset: 0; }
+
+/* Buttons and navigation respond gently without moving layout. */
+#root .btn, #layer .btn, .nav-wrap .btn, .nav-wrap a, button.nx, a.b {
+  transition: transform .16s var(--tus-ease), box-shadow .16s var(--tus-ease), background-color .16s var(--tus-ease), border-color .16s var(--tus-ease), color .16s var(--tus-ease);
+}
+#root .btn:not(:disabled):active, #layer .btn:not(:disabled):active { transform: translateY(1px); }
+#root .btn:not(:disabled):hover, #layer .btn:not(:disabled):hover { box-shadow: 0 4px 14px rgba(8, 61, 43, .10); }
+
+/* Cards, tables, tabs and ledger KPI tiles. */
+#root .card, #layer .card { transition: box-shadow .2s var(--tus-ease), border-color .2s var(--tus-ease); }
+#root .card:hover, #layer .card:hover { box-shadow: 0 10px 28px rgba(8, 61, 43, .08); }
+#root table.t tbody tr, #layer table.t tbody tr { transition: background-color .14s var(--tus-ease); }
+#root table.t tbody tr:hover, #layer table.t tbody tr:hover { background: rgba(10, 122, 85, .035); }
+#root .tabs button, #layer .tabs button { transition: color .16s var(--tus-ease), background-color .16s var(--tus-ease), box-shadow .16s var(--tus-ease); }
+.ledger-kpi, .qt-card, .hcard, .ic2 { transition: transform .18s var(--tus-ease), box-shadow .18s var(--tus-ease), border-color .18s var(--tus-ease); }
+.ledger-kpi:hover, .qt-card:hover, .hcard:hover, .ic2:hover { transform: translateY(-1px); }
+
+/* Slim, quiet scrollbars inside the app and dialogs. */
+#root ::-webkit-scrollbar, #layer ::-webkit-scrollbar { width: 10px; height: 10px; }
+#root ::-webkit-scrollbar-thumb, #layer ::-webkit-scrollbar-thumb {
+  background: rgba(8, 61, 43, .22); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box;
+}
+#root ::-webkit-scrollbar-thumb:hover, #layer ::-webkit-scrollbar-thumb:hover {
+  background: rgba(8, 61, 43, .38); border: 2px solid transparent; background-clip: padding-box;
+}
+.modal .mb, .modal .mbody { scrollbar-width: thin; }
+
+/* Respect users who ask for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* Clean printed statements, receipts and reports from the app shell. */
+@media print {
+  #root .side, #root .top, #root .scrim, #layer .modal, #layer .toasts, .no-print { display: none !important; }
+  #root .app, #root .main { display: block !important; margin: 0 !important; padding: 0 !important; width: 100% !important; max-width: none !important; }
+  #root .page { margin: 0 !important; padding: 0 !important; max-width: none !important; width: 100% !important; }
+}

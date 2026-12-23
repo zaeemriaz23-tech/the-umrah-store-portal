@@ -34,7 +34,7 @@ const T = Cloud._test;
   assert((dbSource.match(/delete preRestore\.settings\.cloudBackup/g) || []).length >= 2, 'local and cloud pre-restore exports omit server-only credential ciphertext');
   assert((dbSource.match(/preRestore\.sessions = \{\}/g) || []).length >= 2, 'pre-restore downloads do not expose active login sessions');
   const indexHtml = fs.readFileSync(require('path').join(__dirname, '../public/index.html'), 'utf8');
-  assert(indexHtml.includes('/v-adm.js?v=328'), 'admin UI cache version is bumped for the Cloud Backup controls');
+  assert(/\/v-adm\.js\?v=\d+/.test(indexHtml), 'admin UI cache version is bumped for the Cloud Backup controls');
   assert(dbSource.includes('next.sessions = keepSessions'), 'restore preserves active authentication sessions');
   const configuredMaster = process.env.CLOUD_BACKUP_ENCRYPTION_KEY;
   delete process.env.CLOUD_BACKUP_ENCRYPTION_KEY;

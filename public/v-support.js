@@ -14,7 +14,10 @@ const FAQ = {
     ['Can I change or cancel a booking?', 'You can edit or cancel while it is still pending. After approval, raise a ticket on that booking and the office will help.']],
   supplier: [['How do I confirm a service?', 'Open Services, choose the booking, enter your confirmation number and save. The agent and the office are notified immediately.'],
     ['How is my balance calculated?', 'Your ledger shows the cost of every assigned service (credit) less payments made to you. The balance is what the company owes you.'],
-    ['A service looks wrong or was changed', 'Raise a ticket on that booking with the details - the office will correct it or contact you.']]
+    ['A service looks wrong or was changed', 'Raise a ticket on that booking with the details - the office will correct it or contact you.']],
+  customer: [['How do I see what I owe or have paid?', 'Open My ledger for your full statement with payments, refunds and running balance. Open Payments to see your receipts and upload a new payment record.'],
+    ['How do I pay for my booking?', 'Open the booking and choose Add payment record on the right, or go to Payments. Transfer to one of our bank accounts, upload the receipt, and the office approves it. You can also record a payment against a specific booking.'],
+    ['Can I cancel or change my booking?', 'Raise a ticket on the booking or send a query from Queries and the office will reply here. Any refund approved by the office appears on your ledger and as a receipt.']]
 };
 const contactCard = () => { const c = S.company || {}, wa = (c.whatsapp || c.phone || '').replace(/[^0-9]/g, ''); return `<div class="card cp"><div class="sec">Need it urgently?</div><p class="hint" style="margin-bottom:10px">For anything time-critical (same-day travel, visa issues) also contact the office directly.</p><div class="row">${wa ? `<a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/${wa}">${ic('wa', 'sm')}WhatsApp</a>` : ''}${c.phone ? `<a class="btn" href="tel:${esc(c.phone)}">${ic('phone', 'sm')}${esc(c.phone)}</a>` : ''}${c.email ? `<a class="btn" href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''}</div><div class="hint" style="margin-top:10px">Branches: Lahore · Okara · Islamabad</div>${!wa && !c.phone && !c.email ? '<p class="hint">The office has not added contact details yet.</p>' : ''}</div>`; };
 
@@ -56,7 +59,7 @@ function tkList() {
 ACT.tkNew = bookingNo => {
   const staff = isStaff(), bs = (S.bookings || []).slice().sort((a, b) => (b.createdAt < a.createdAt ? -1 : 1)).slice(0, 300);
   openModal({ title: 'Raise a support ticket', wide: false, body: `<div class="g1">
-    ${staff ? fld('On behalf of *', `<select id="tk-p">${opts((S.parties || []).filter(p => p.kind === 'agent' || p.kind === 'supplier').map(p => [p.id, p.name + ' (' + p.kind + ')']), '', 'Select agent or supplier...')}</select>`) : ''}
+    ${staff ? fld('On behalf of *', `<select id="tk-p">${opts((S.parties || []).filter(p => p.kind === 'agent' || p.kind === 'supplier' || p.kind === 'customer').map(p => [p.id, p.name + ' (' + (p.kind === 'customer' ? 'customer' : p.kind) + ')']), '', 'Select an account...')}</select>`) : ''}
     <div class="g2">${fld('Category', `<select id="tk-c">${opts(S.tk.cats, bookingNo ? 'Booking' : 'Other')}</select>`)}${fld('Priority', `<select id="tk-pr">${opts(S.tk.pri, 'Normal')}</select>`)}</div>
     ${fld('Related booking (optional)', `<input id="tk-b" list="tk-bl" value="${esc(typeof bookingNo === 'string' ? bookingNo : '')}" placeholder="Booking no." autocomplete="off"><datalist id="tk-bl">${bs.map(b => `<option value="${esc(b.no)}">${esc(lead(b))}</option>`).join('')}</datalist>`)}
     ${fld('Subject *', '<input id="tk-s" maxlength="120" placeholder="Short summary of the problem">')}${fld('Describe the problem *', '<textarea id="tk-t" rows="6" maxlength="3000" placeholder="What happened, what you expected, passport / booking numbers..."></textarea>')}
@@ -76,7 +79,7 @@ function tkThread(id) {
   const t = tkAll().find(x => x.id === id || x.no === id), staff = isStaff();
   if (!t) return empty('ticket', 'Ticket not found', 'It may have been removed.', '<a class="btn" href="#/support">Back to tickets</a>');
   const closed = t.status === 'Closed', mine = m => m.role === S.user.role && m.by === S.user.name;
-  const msgs = t.msgs.map(m => m.system ? `<div class="tkm sys">${esc(m.text)} · ${ftime(m.t)}</div>` : `<div class="tkm ${mine(m) ? 'me' : ''} ${m.internal ? 'note' : ''}"><div class="who"><b>${esc(m.by)}</b><span>${m.role === 'agent' ? 'Agent' : m.role === 'supplier' ? 'Supplier' : 'Support'}${m.internal ? ' · internal note' : ''}</span><em>${ftime(m.t)}</em></div><div class="tx">${esc(m.text)}</div></div>`).join('');
+  const msgs = t.msgs.map(m => m.system ? `<div class="tkm sys">${esc(m.text)} · ${ftime(m.t)}</div>` : `<div class="tkm ${mine(m) ? 'me' : ''} ${m.internal ? 'note' : ''}"><div class="who"><b>${esc(m.by)}</b><span>${m.role === 'agent' ? 'Agent' : m.role === 'supplier' ? 'Supplier' : m.role === 'customer' ? 'Customer' : 'Support'}${m.internal ? ' · internal note' : ''}</span><em>${ftime(m.t)}</em></div><div class="tx">${esc(m.text)}</div></div>`).join('');
   const sidebar = `<div class="card"><div class="ch"><h3>Details</h3></div><div class="cp"><div class="kvg" style="grid-template-columns:1fr">
     <div><div class="l">Status</div><div class="v">${badge(t.status, tkLabel(t, staff))}</div></div>
     <div><div class="l">From</div><div class="v">${staff ? `<a href="#/account/${t.pid}">${esc(P(t.pid).name)}</a>` : esc(t.by)}<span class="sub"> · ${esc(t.kind)}</span></div></div>
@@ -113,7 +116,7 @@ VIEWS.support = {
   render(id) {
     if (id) return tkThread(id);
     const staff = isStaff();
-    return `<div class="ph"><div><h1>${staff ? 'Support tickets' : 'Help & support'}</h1><p>${staff ? tkAll().length + ' ticket(s) from agents and suppliers' : 'Raise a ticket and the office will reply right here. You will be notified instantly.'}</p></div><div class="sp">${!staff || can('support.reply') ? `<button class="btn pri" data-act="tkNew">${ic('plus', 'sm')}${staff ? 'New ticket' : 'Raise a ticket'}</button>` : ''}</div></div>${tkList()}`;
+    return `<div class="ph"><div><h1>${staff ? 'Support tickets' : 'Help & support'}</h1><p>${staff ? tkAll().length + ' ticket(s) from agents, customers and suppliers' : 'Raise a ticket and the office will reply right here. You will be notified instantly.'}</p></div><div class="sp">${!staff || can('support.reply') ? `<button class="btn pri" data-act="tkNew">${ic('plus', 'sm')}${staff ? 'New ticket' : 'Raise a ticket'}</button>` : ''}</div></div>${tkList()}`;
   },
   mount(id) { const c = $('#tk-chat'); if (c) c.scrollTop = c.scrollHeight; }
 };

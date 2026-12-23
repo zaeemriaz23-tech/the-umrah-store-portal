@@ -56,7 +56,7 @@ VIEWS.booking = {
   title: id => { const b = (S.bookings || []).find(x => x.id === id); return b ? 'Booking ' + b.no : 'Booking'; },
   render(id) {
     const b = (S.bookings || []).find(x => x.id === id || x.no === id); if (!b) return empty('search', 'Booking not found', 'It may have been removed.', '<a class="btn" href="#/bookings">Back to bookings</a>');
-    const staff = isStaff(), sup = isSup(), pay = (S.payments || []).filter(p => p.bookingId === b.id && p.status === 'Approved'), vs = (S.vouchers || []).filter(v => v.bookingId === b.id);
+    const staff = isStaff(), sup = isSup(), vs = (S.vouchers || []).filter(v => v.bookingId === b.id);
     const sell = bSell(b), cost = bCost(b), cancelled = b.status === 'Cancelled';
     return `<div class="no-print" style="margin-bottom:10px"><a class="btn ghost sm" href="#/bookings">${ic('back', 'sm')}All bookings</a></div>
     ${b.status === 'Pending' ? `<div class="pendbar">${ic('clock')}<span>Awaiting administrator approval - vouchers show a PENDING watermark until approved.</span>${canApprove() ? `<span class="sp"><button class="btn pri sm" data-act="approve" data-a="${esc(b.id)}">${ic('check', 'sm')}Approve booking</button></span>` : ''}</div>` : ''}
@@ -70,10 +70,59 @@ VIEWS.booking = {
     <div class="cp"><div class="kvg">${svcDetail(s)}</div><div class="row sb" style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)"><span class="sub">Qty ${s.qty}${sup ? '' : ' × ' + fmt(s.sell)}${canCost() ? ' · cost ' + fmt(s.cost) + ' each' : ''}${sup ? ' · cost ' + fmt(s.cost) + ' each' : ''}${s.sellCurrency && s.sellAmount != null ? `<small class="sub" style="display:block;margin-top:3px">Original sale price: ${esc(CUR.fmtNative((+s.sellAmount||0)*(+s.qty||1),s.sellCurrency))}${s.sellCurrency==='SAR' && s.sellFxRate ? ' · FX snapshot 1 SAR = PKR '+esc(String(s.sellFxRate)) : ''}</small>` : ''}</span>${sup ? `<b>${fmt(lineCost(s))}</b>` : `<b class="num">${fmt(lineSell(s))}</b>`}</div>
     ${staff || sup ? `<div class="row no-print" style="margin-top:8px"><input id="cf-${esc(s.id)}" value="${esc(s.conf)}" placeholder="Supplier confirmation no." style="max-width:240px"><button class="btn sm" data-act="supConf" data-a="${esc(b.id)}|${esc(s.id)}">Save confirmation</button></div>` : ''}</div></div>`).join('')}
     ${b.notes ? `<div class="card cp"><div class="sec">Notes</div>${esc(b.notes)}</div>` : ''}${staff && b.internal ? `<div class="gap"></div><div class="card cp" style="background:var(--au0)"><div class="sec">Internal notes (staff only)</div>${esc(b.internal)}</div>` : ''}</div>
-    <div>${sup ? '' : `<div class="card"><div class="ch"><h3>Financial summary</h3></div><div class="cp"><div class="row sb"><span>Total ${staff ? 'sale' : 'amount'}</span><b class="num">${fmt(sell)}</b></div>${staff ? `<div class="row sb"><span>Supplier cost</span><b class="num">${fmt(cost)}</b></div><div class="row sb" style="border-top:1px solid var(--line);margin-top:6px;padding-top:6px"><span>Profit</span><b class="num ${sell - cost < 0 ? 'neg' : 'pos'}">${fmt(sell - cost)}</b></div>` : ''}${cancelled ? '<div class="hint" style="margin-top:8px">Cancelled - amounts were reversed in the ledgers.</div>' : ''}${pay.length ? `<div class="sec" style="margin-top:14px">Payments linked</div>${pay.map(p => `<div class="row sb sm"><span>${fdate(p.date)} ${esc(p.method)}</span><b>${fmt(p.amt)}</b>${nativePayMeta(p)}</div>`).join('')}` : ''}</div></div><div class="gap"></div>`}
+    <div>${sup ? '' : `<div class="card"><div class="ch"><h3>Financial summary</h3></div><div class="cp"><div class="row sb"><span>Total ${staff ? 'sale' : 'amount'}</span><b class="num">${fmt(sell)}</b></div>${staff ? `<div class="row sb"><span>Supplier cost</span><b class="num">${fmt(cost)}</b></div><div class="row sb" style="border-top:1px solid var(--line);margin-top:6px;padding-top:6px"><span>Profit</span><b class="num ${sell - cost < 0 ? 'neg' : 'pos'}">${fmt(sell - cost)}</b></div>` : ''}${cancelled ? '<div class="hint" style="margin-top:8px">Cancelled - amounts were reversed in the ledgers.</div>' : ''}</div></div><div class="gap"></div><div id="bfin" data-bid="${esc(b.id)}"></div><div class="gap"></div>`}
     ${vs.length ? `<div class="card"><div class="ch"><h3>Vouchers issued</h3></div>${vs.map(v => `<div class="item"><div class="mid"><b>${esc(v.no)}</b> <span class="pill">${esc(v.kind === 'all' ? 'Full' : v.kind)}</span><div class="sub">${ftime(v.createdAt)} &middot; ${esc(v.createdBy)}</div></div><a class="btn sm" target="_blank" href="/v/${v.token}">Open</a><button class="btn sm ghost" data-act="copyV" data-a="${v.token}" title="Copy share link">${ic('copy', 'sm')}</button></div>`).join('')}</div><div class="gap"></div>` : ''}
     <div class="card"><div class="ch"><h3>History</h3></div><div class="cp tl">${[...(b.history || [])].reverse().slice(0, 14).map(h => `<div><b style="font-size:13px">${esc(h.a)}</b><div class="sub">${esc(h.u)} &middot; ${ftime(h.t)}</div></div>`).join('')}</div></div></div></div>`;
   }
+};
+/* ---------- booking financial profile: server ledger (services, receipts, refunds, running balance) ---------- */
+const BFIN = {};
+VIEWS.booking.mount = function (id) { const b = (S.bookings || []).find(x => x.id === id || x.no === id); if (b) bfinLoad(b.id, true); };
+async function bfinLoad(bid, fresh) {
+  const box = $('#bfin'); if (!box) return;
+  if (!fresh && BFIN[bid] && Date.now() - BFIN[bid].at < 15000) { bfinDraw(BFIN[bid].data); return; }
+  box.innerHTML = `<div class="card"><div class="cp sub"><span class="spin dk"></span> Loading receipts, refunds and balance…</div></div>`;
+  try { const r = await api('/api/ledger/booking/' + encodeURIComponent(bid)); BFIN[bid] = { data: r, at: Date.now() }; bfinDraw(r); }
+  catch (e) { const el = $('#bfin'); if (el) el.innerHTML = `<div class="card"><div class="cp sub">${esc(e.message || 'Could not load the booking ledger')}</div></div>`; }
+}
+function bfinRow(r) {
+  return `<tr><td class="num">${r.d ? fdate(r.d) : '-'}</td><td>${r.pid ? `<a class="bno" target="_blank" href="/receipt/${esc(r.pid)}">${esc(r.pid)}</a>` : `<span class="mono">${esc(r.ref || '—')}</span>`}</td><td><span class="ledger-type ${esc(r.k || 'entry')}">${esc({ service: 'Service', payment: 'Receipt', refund: 'Refund', cancel: 'Reversal' }[r.k] || r.k || 'Entry')}</span></td><td class="ledger-desc">${esc(r.t)}</td><td class="r num">${r.dr ? fnum(r.dr) : '—'}</td><td class="r num">${r.cr ? fnum(r.cr) : '—'}</td><td class="r num"><b>${fnum(r.bal)}</b></td></tr>`;
+}
+function bfinDraw(r) {
+  const box = $('#bfin'); if (!box || !r) return;
+  const b = r.booking || {}, f = r.finance || {}, rows = r.rows || [], staff = isStaff(), pid = b.partyId;
+  const pending = (S.payments || []).filter(p => p.bookingId === b.id && p.partyId == pid && p.status === 'Pending' && !p.travelportOrderId);
+  const canPay = staff || ((isAgent() || isCustomer()) && !(S.payRules && S.payRules.agentCanRecord === false));
+  const stColor = STAT[f.status] || 'gray';
+  const dueLbl = b.status === 'Cancelled' ? 'Refund due to account' : 'Outstanding';
+  const dueVal = b.status === 'Cancelled' ? (+f.refundDue || 0) : (+f.outstanding || 0);
+  box.innerHTML = `<div class="card bfin">
+    <div class="ch"><h3>Payments, refunds &amp; balance</h3><span class="sp"><span class="bdg ${stColor}">${esc(f.status || '')}</span></span></div>
+    <div class="cp">
+      <div class="ledger-kpis bfin-kpis">
+        <div class="ledger-kpi"><small>Booking charge</small><b>${fmt(f.total)}</b><span>${esc(f.total ? 'Total sale value' : 'No charge on this booking')}</span></div>
+        <div class="ledger-kpi"><small>Received</small><b>${fmt(f.received)}</b><span>approved receipts</span></div>
+        <div class="ledger-kpi"><small>Refunded</small><b>${fmt(f.refunded)}</b><span>approved refunds</span></div>
+        <div class="ledger-kpi emphasis"><small>${dueLbl}</small><b class="${dueVal > 0 ? 'neg' : ''}">${fmt(dueVal)}</b><span>${esc(f.pending ? 'plus ' + fmt(f.pending) + ' awaiting approval' : (f.net ? 'net paid ' + fmt(f.net) : 'no payments recorded'))}</span></div>
+      </div>
+      <div class="row no-print" style="flex-wrap:wrap;gap:8px;margin:12px 0 4px">
+        ${canPay ? `<button class="btn sm pri" data-act="payAdd" data-a="${esc(pid)}|${esc(b.id)}">${ic('receipt', 'sm')}Record payment</button>` : ''}
+        ${staff ? `<button class="btn sm" data-act="payRefund" data-a="${esc(pid)}|${esc(b.id)}">${ic('swap', 'sm')}Record refund</button>` : ''}
+        <a class="btn sm" target="_blank" rel="noopener" href="/statement/${esc(pid)}">${ic('download', 'sm')}Account statement</a>
+        <button class="btn sm" data-act="bfinXls" data-a="${esc(b.id)}">${ic('download', 'sm')}Excel</button>
+      </div>
+      ${pending.length ? `<div class="sec" style="margin-top:12px">Awaiting approval</div>${pending.map(p => `<div class="item"><div class="mid"><b>${p.refund ? 'Refund · ' : ''}${fmt(p.amt)}</b> ${p.refund ? '<span class="bdg red">Refund</span>' : ''}${nativePayMeta(p)}<div class="sub">${fdate(p.date)} · ${esc(p.method)}${p.ref ? ' · ' + esc(p.ref) : ''} · by ${esc(p.by || '')}</div></div>${staff ? `<button class="btn sm pri" data-act="payOk" data-a="${esc(p.id)}">Approve</button><button class="btn sm" data-act="payNo" data-a="${esc(p.id)}">Reject</button>` : badge(p.status)}</div>`).join('')}` : ''}
+      <div class="sec" style="margin-top:12px">Booking ledger</div>
+      ${rows.length ? `<div class="tw"><table class="t ledger-table"><thead><tr><th>Date</th><th>Reference</th><th>Type</th><th>Description</th><th class="r">Debit (PKR)</th><th class="r">Credit (PKR)</th><th class="r">Balance</th></tr></thead><tbody>${rows.map(bfinRow).join('')}</tbody></table></div>` : '<div class="sub">No charges or payments recorded on this booking yet.</div>'}
+      <div class="ledger-footnote">Only approved receipts and refunds are shown here. Pending receipts change the ledger after the office approves them.${staff ? '' : ' Debits are booking charges and refunds; credits are receipts.'}</div>
+    </div></div>`;
+}
+ACT.bfinXls = id => {
+  const r = BFIN[id] && BFIN[id].data; if (!r) return;
+  const b = r.booking || {}, f = r.finance || {};
+  const rows = [['Date', 'Reference', 'Type', 'Description', 'Debit (PKR)', 'Credit (PKR)', 'Running balance'], ...(r.rows || []).map(x => [x.d || '', x.ref || '', x.k || '', x.t || '', +x.dr || 0, +x.cr || 0, +x.bal || 0]),
+    [], ['Summary', '', '', '', '', '', ''], ['Booking charge', '', '', '', +f.total || 0], ['Received', '', '', '', +f.received || 0], ['Refunded', '', '', '', +f.refunded || 0], ['Pending receipts', '', '', '', +f.pending || 0], ['Net paid', '', '', '', +f.net || 0], [b.status === 'Cancelled' ? 'Refund due' : 'Outstanding', '', '', '', +(b.status === 'Cancelled' ? f.refundDue : f.outstanding) || 0], ['Status', '', '', f.status || '']];
+  downloadXLS('booking-' + (b.no || id) + '-ledger-' + todayISO() + '.xls', rows, 'Booking ' + (b.no || id) + ' - payments, refunds & balance');
 };
 ACT.copyV = t => { safeCopy(location.origin + '/v/' + t).then(() => toast('Voucher link copied')); };
 ACT.setSt = async a => { const [id, status] = a.split('|'); await doRpc(null, 'setStatus', { id, status }, 'Booking updated'); };
@@ -160,7 +209,7 @@ ACT.bfAddPax = () => { BF.pax.push({ n: '', pp: '', dob: '', nat: 'Pakistani', g
 ACT.bfDelPax = i => { BF.pax.splice(+i, 1); syncQty(); (BF.services||[]).forEach((s,i)=>{if(s.type==='hotel' && s.d.unitKind==='bed-night')syncHotelUnits(i);}); bfRender(); };
 ACT.bfAddSvc = t => { BF.services.push(SVC_DEF(t)); bfRender(); setTimeout(() => $$('.svcc').pop().scrollIntoView({ behavior: 'smooth', block: 'center' }), 30); };
 ACT.bfDelSvc = i => { BF.services.splice(+i, 1); bfRender(); };
-ACT.newCust = () => openModal({ title: 'New B2C customer', body: `<div class="g1">${fld('Customer name *', '<input id="nc-n">')}${fld('Phone', '<input id="nc-p">')}</div><p class="hint" style="margin-top:10px">Customers get their own separate ledger and never log in.</p>`, foot: '<button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn pri" data-act="ncSave">Add customer</button>' });
+ACT.newCust = () => openModal({ title: 'New B2C customer', body: `<div class="g1">${fld('Customer name *', '<input id="nc-n">')}${fld('Phone', '<input id="nc-p">')}</div><p class="hint" style="margin-top:10px">Customers get their own separate ledger. Add a portal login later from Accounts &amp; ledgers if they want to sign in.</p>`, foot: '<button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn pri" data-act="ncSave">Add customer</button>' });
 ACT.ncSave = async (a, b) => { try { const r = await rpc('saveParty', { kind: 'customer', name: val('nc-n'), phone: val('nc-p') }); closeModal(); await load(); BF.partyId = r.id; bfRender(); } catch (e) { toast(e.message, true); } };
 function voucherPartyMatch(name) {
   const target = String(name || '').toLowerCase().replace(/\b(lat|travel|travels|travel\s+and\s+tours|tours|agency|agency\s+services)\b/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
@@ -243,7 +292,7 @@ ACT.dupGo = no => { UI.f.bookings = { q: no }; };
 VIEWS.bookingform = {
   noLive: true, title: (m, id) => (m === 'edit' ? 'Edit booking' : 'New booking'),
   render(mode, id) {
-    if (isSup()) return empty('shield', 'Not available', '');
+    if (isSup() || isCustomer()) return empty('shield', 'Not available', 'Only staff and agents can create or edit bookings.');
     if (mode === 'edit') { const b = S.bookings.find(x => x.id === id); if (!b) return empty('search', 'Booking not found', ''); BF = JSON.parse(JSON.stringify(b)); BF.partyId = b.partyId; BF.services.forEach(s => { s.supId = s.supId || ''; bfCurrencyInit(s); }); BF.force = false; }
     else { BF = BF_DEF(); if (UI.prefill) { Object.assign(BF, UI.prefill); UI.prefill = null; (BF.services || []).forEach(s => { if (s.sellAmount === '' && +s.sell > 0) { s.sellCurrency = 'PKR'; s.sellAmount = +s.sell; } if (s.costAmount === '' && +s.cost > 0) { s.costCurrency = 'PKR'; s.costAmount = +s.cost; } bfCurrencyInit(s); }); } }
     return `<div class="ph"><div><h1>${mode === 'edit' ? 'Edit booking ' + esc(BF.no || '') : 'New booking'}</h1><p>${mode === 'edit' ? 'Every field is editable - ledgers update automatically.' : isAgent() ? 'Created on your own ledger. The office approves it before vouchers become valid.' : 'Passport number first. A unique booking number is generated on save.'}</p></div></div><div id="bf-err"></div><div id="bf"></div>`;
