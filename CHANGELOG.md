@@ -1,3 +1,15 @@
+## 3.36.0 - "Sage & Ink" visual redesign of the operations portal
+
+* **New design layer (`public/redesign.css`, loaded last in the ops app):** deep emerald sidebar with brass accents, warm alabaster canvas, white editorial cards, Bricolage Grotesque display headings over Hanken Grotesk body text and Geist Mono figures. Presentation only — no data, routes, permissions or ledger logic are changed.
+* **Accounts list:** tab + search toolbar in one card, emerald headline stat, avatars, cleaner balance column, hover arrow affordance and a dedicated "no accounts match your search" empty state.
+* **Account page & ledger:** hero balance card with clear payable/advance/outstanding wording, one-band balance strip (Opening / Debits / Credits / Closing), restructured filter + action panel (filters on top, transaction count and Clear / Print / Statement PDF / Excel / Export CSV below), readable type pills and sticky table header/footer. Supplier balances now read "Advance to …" / "Payable to …" with the matching closing-balance caption instead of a negative payable figure.
+* **Payments:** staff summary tiles (Received / Paid out / Awaiting approval), single-row filter bar, compact table with non-wrapping references and status badges, pending rows highlighted with Approve / Reject inline.
+* **Bookings list & booking detail:** status badges no longer wrap, travel dates break cleanly, voucher buttons are styled as a secondary brass action, the two-column booking detail no longer clips the right-hand financial column, and the booking ledger is a compact list inside the narrow column. Travellers table keeps passport numbers and types on one line.
+* **Dashboard, reports, quotations & queries:** consistent cards, buttons, tabs, inputs, tables, modals, toasts and empty states; dashboard columns align to the top; five-tile report figures scale to stay inside their cards on desktop and mobile.
+* **Mobile (≤640px):** two-column wallet tiles, single-column ledger filters, full-width action buttons, scrollable data tables with no page-level horizontal overflow, and the off-canvas sidebar and top-bar controls preserved.
+* **Cache-busters:** `v-acc.js`, `v-book.js`, `v-book2.js` and `v-adm.js` bumped to `?v=3360`; new `/redesign.css?v=3360`.
+* **Tests:** existing suite stays green, including the premium UI, mobile load, cloud backup and operations UI-string checks.
+
 ## 3.35.0 - Ledger & refunds, statements, customer portal, partner email verification
 
 * **Ledger rebuilt around real finance:** a single ledger engine (`lib/ledger.js`) now drives account balances, the booking financial panel and account statements. Refund-approval aware: pending refunds never reduce what is owed until approved.
