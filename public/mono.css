@@ -1,0 +1,26 @@
+@import url('https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap');
+/* Black & white design layer. Loaded last. */
+:root{--font:'Schibsted Grotesk','Segoe UI',system-ui,sans-serif;--sans:var(--font);--serif:var(--font);--disp:var(--font);--rd-disp:var(--font);--rd-sans:var(--font);
+--grad:linear-gradient(135deg,#050505 0%,#1c1c1c 55%,#3a3a3a 100%);--soft:linear-gradient(180deg,#fff,#f4f4f4)}
+body,button,input,select,textarea,h1,h2,h3,h4,h5,table{font-family:var(--font)!important}
+h1,h2,h3{letter-spacing:-.022em}
+table,.num,.ledger-kpi b{font-variant-numeric:tabular-nums}
+.btn.pri,.btn.gold,.pill.blue,.lp-btn.solid,.lp-btn.dark{background:var(--grad)!important;color:#fff!important;border-color:#050505!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 8px 18px -10px rgba(0,0,0,.6)}
+.btn,.pill,.lp-btn{border-radius:8px!important;font-weight:600}
+.btn:hover,.pill:hover,.lp-btn:hover{filter:brightness(1.12)}
+:focus-visible{outline:2px solid #111!important;outline-offset:2px}
+aside.side,.side,.sidebar{background:linear-gradient(180deg,#050505,#1b1b1b)!important;color:#fff}
+.side a,.side button,.sidebar a{color:#cfcfcf}
+.side a:hover,.side button:hover,.sidebar a:hover{background:rgba(255,255,255,.08)!important;color:#fff}
+.side a.on,.side a.active,.side .active{background:#fff!important;color:#050505!important}
+.side a.on *,.side a.active *{color:#050505!important}
+#foot{background:var(--grad)!important;color:#d6d6d6}
+#foot h4,#foot b{color:#fff}#foot a{color:#d6d6d6}
+.card,.ledger-kpi,.ledger-table-card{background:var(--soft);border-color:#e2e2e2}
+.ledger-kpi.emphasis{background:var(--grad)!important;color:#fff}.ledger-kpi.emphasis *{color:#fff!important}
+.led-say{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 24px;padding:18px 22px;margin-bottom:14px;border-radius:12px;background:var(--grad);color:#fff}
+.led-say b{font-size:clamp(20px,3vw,28px)}.led-say span{color:#d0d0d0;max-width:60ch}
+.ho-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:14px}.ho-bar>span{flex:1}
+html:not(#a#b) .side .nx.on,html:not(#a#b) .side .nx.on:hover{background:#fff!important;color:#050505!important}html:not(#a#b) .side .nx.on *{color:#050505!important}
+html:not(#a#b) .pill.blue,html:not(#a#b) .pill.white,html:not(#a#b) a.lp-btn.solid,html:not(#a#b) .lp-btn.dark{opacity:1!important;filter:none!important;background:#fff!important;color:#050505!important;border-color:#fff!important}
+body:has(.side),body:has(.side) .main,body:has(.side) main{background:#f7f7f7!important}

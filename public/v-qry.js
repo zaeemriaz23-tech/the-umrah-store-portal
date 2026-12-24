@@ -71,7 +71,7 @@ ACT.srGo = async () => {
   else if (!s.h.city || !s.h.cin || !s.h.cout) { toast('Enter destination, check-in and check-out dates', 1); return; }
   const q = fl ? { from: s.f.from, to: s.f.to, date: s.f.date, ret: s.f.trip === 'return' ? s.f.ret : '', adults: s.f.adults, children: s.f.children, infants: s.f.infants, cls: s.f.cls, direct: s.f.direct ? '1' : '' } : { city: cityQuery(s.h), cin: s.h.cin, cout: s.h.cout, adults: s.h.adults, children: s.h.children, rooms: s.h.rooms || 1, stars: s.h.stars ? [3, 4, 5].filter(n => n >= s.h.stars).join(',') : '', free: s.h.free ? '1' : '' };
   s.loading = true; s.err = ''; s.res = null; s.fa = []; s.hs = []; s.stops = ''; s.tb = []; s.maxp = 0; s.hmax = 0; s.hr = 0; s.hfree = false; s.fn = ''; drawRes();
-  const el = $('#srres'); el && el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const el = $('#srres'); el && fl && el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   try { s.res = await api('/api/search/' + s.tab + '?' + new URLSearchParams(q)); s.sentQ = { ...q, fromT: s.f.fromT, toT: s.f.toT, ...(fl ? {} : { city: s.h.city, cityQ: q.city }) }; s.pick = null; s.retRes = null; s.fin = null; if (!fl) s.short = []; } catch (e) { s.err = e.message; }
   s.loading = false; drawRes();
 };
@@ -192,7 +192,14 @@ ACT.hoDetail = async k => {
 };
 ACT.srStar = n => { const s = SR(); s.hs = s.hs.includes(n) ? s.hs.filter(x => x !== n) : [...s.hs, n]; drawRes(); };
 CHG.srHs = v => { SR().hsort = v; drawRes(); }; CHG.srHr = v => { SR().hr = +v; drawRes(); }; CHG.srHfree = v => { SR().hfree = v; drawRes(); };
-VIEWS.search = { title: 'Flights & hotels', roles: ['admin', 'staff', 'agent'], noLive: true, render() { return `${searchBar()}<div id="srres">${resHtml()}</div>`; } };
+VIEWS.search = { title: 'Hotels', roles: ['admin', 'staff', 'agent'], noLive: true, render() {
+  const s = SR(), h = s.h; s.tab = 'hotels';
+  if (!h.cin) h.cin = addDays(todayISO(), 14); if (!h.cout) h.cout = addDays(h.cin, 5);
+  if (!s.res && !s.loading && !s.err) setTimeout(ACT.srGo);
+  const date = (l, k) => `<label class="fld"><span>${l}</span><input type="date" min="${todayISO()}" value="${h[k]}" data-chg="hoDate" data-k="${k}"></label>`;
+  return `<div class="ho-bar">${['Makkah', 'Madinah', 'Jeddah'].map(c => `<button class="btn ${h.city === c ? 'pri' : ''}" data-act="hoTab" data-a="${c}">${c}</button>`).join('')}<span></span>${date('Check-in', 'cin')}${date('Check-out', 'cout')}</div><div id="srres">${resHtml()}</div>`; } };
+ACT.hoTab = c => { const s = SR(); s.h.city = c; s.res = null; s.err = ''; renderView(); };
+CHG.hoDate = (v, t) => { const s = SR(), h = s.h; if (!v) return; h[t.dataset.k] = v; if (h.cout <= h.cin) h.cout = addDays(h.cin, 1); s.res = null; s.err = ''; renderView(); };
 
 /* result -> query / booking */
 const flightTextOld = i => `${i.airline} ${i.nos.join('/')} · ${i.from} ${hm(i.dep)} → ${i.to} ${hm(i.arr)} · ${i.stops ? i.stops + ' stop' : 'non-stop'} · ${SR().sentQ.date}${SR().sentQ.ret ? ' / return ' + SR().sentQ.ret : ''} · ${SR().sentQ.adults} traveller(s)`;

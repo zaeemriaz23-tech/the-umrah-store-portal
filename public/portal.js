@@ -391,7 +391,7 @@ function viewHome() {
   $('#view').innerHTML = `<section class="lp-hero" aria-labelledby="lp-h1"><div class="lp-media" aria-hidden="true">${slideHtml}</div><div class="lp-shade"></div>
     <div class="lp-hero-in"><div class="lp-copy"><span class="lp-eyebrow"><i></i>B2B partner network &middot; Lahore &middot; Okara &middot; Islamabad</span><h1 id="lp-h1">The operating system for Umrah travel.</h1><p class="lp-sub">Group departures, Makkah and Madinah hotels, visas and our own transport fleet. Bookings, vouchers and your agent ledger in one account.</p>
     <div class="lp-cta"><a class="lp-btn solid" href="#/signup">Apply as a travel agent</a>${ME.user ? '<a class="lp-btn line" href="/app">Open dashboard</a>' : '<button class="lp-btn line" data-a="login" type="button">Agent login</button>'}</div></div>
-    <aside class="lp-panel" aria-label="Search hotels"><div class="lp-panel-h"><span>Hotels</span><em>${ME.user ? 'Signed in' : 'Sign in to view rates'}</em></div><div class="lp-routes-chips">${chips}</div><a class="lp-panel-f" href="#/search">Open hotel search ${ic('arrow', 'sm')}</a></aside></div>
+    <aside class="lp-panel" aria-label="Search hotels"><div class="lp-panel-h"><span>Hotels</span><em>${ME.user ? 'Signed in' : 'Sign in to view rates'}</em></div><div class="lp-routes-chips">${chips}</div><a class="lp-panel-f" href="#/search">View hotels ${ic('arrow', 'sm')}</a></aside></div>
     <div class="lp-ticker" aria-hidden="true"><div>${ticker}</div></div></section>
   <section class="sec deps lp-dark" id="deps" hidden></section>
   <section class="sec lp-dark" id="tp-orders" hidden></section>

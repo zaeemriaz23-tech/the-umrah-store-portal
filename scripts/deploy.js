@@ -27,7 +27,10 @@ sh('git config core.autocrlf false', { quiet: true });
 for (const [k, v] of [['user.name', 'The Umrah Store Deploy'], ['user.email', 'deploy@theumrahstore.local']]) { try { if (!sh('git config ' + k, { quiet: true }).trim()) throw 0; } catch { sh('git config ' + k + ' "' + v + '"', { quiet: true }); } }
 try { sh('git remote remove origin', { quiet: true }); } catch {}
 sh('git remote add origin ' + REPO, { quiet: true });
-try { sh('git fetch origin'); sh('git reset origin/main', { quiet: true }); } catch { console.log('  (first push: no remote history yet)'); }
+try { sh('git fetch origin'); } catch { die('Could not reach GitHub. Nothing was pushed.'); }
+const BASE = path.join(ROOT, '.deploy-base'), head = r => sh('git rev-parse ' + r, { quiet: true }).trim();
+if (fs.existsSync(BASE) && head('origin/main') !== fs.readFileSync(BASE, 'utf8').trim()) die('GitHub has newer changes than this folder. Nothing was pushed, so they are not overwritten.');
+sh('git reset origin/main', { quiet: true });
 
 step('Committing');
 sh('git add -A');
@@ -36,4 +39,5 @@ if (dirty) sh('git commit -m ' + JSON.stringify(msg)); else console.log('  nothi
 
 step('Pushing to GitHub');
 try { sh('git push origin HEAD:main'); } catch { die('Push failed. If asked to sign in, use your GitHub username and a Personal Access Token (Settings > Developer settings > Tokens), or run "gh auth login". Then run this command again.'); }
+fs.writeFileSync(BASE, head('HEAD'));
 console.log('\n\u2713 Pushed. Hostinger rebuilds from main in about a minute. Then hard-refresh (Ctrl+F5) and check /healthz.');
