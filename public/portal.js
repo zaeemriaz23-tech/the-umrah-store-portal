@@ -391,8 +391,10 @@ function viewHome() {
   $('#view').innerHTML = `<section class="lp-hero" aria-labelledby="lp-h1"><div class="lp-media" aria-hidden="true">${slideHtml}</div><div class="lp-shade"></div>
     <div class="lp-hero-in"><div class="lp-copy"><span class="lp-eyebrow"><i></i>B2B partner network &middot; Lahore &middot; Okara &middot; Islamabad</span><h1 id="lp-h1">The operating system for Umrah travel.</h1><p class="lp-sub">Group departures, Makkah and Madinah hotels, visas and our own transport fleet. Bookings, vouchers and your agent ledger in one account.</p>
     <div class="lp-cta"><a class="lp-btn solid" href="#/signup">Apply as a travel agent</a>${ME.user ? '<a class="lp-btn line" href="/app">Open dashboard</a>' : '<button class="lp-btn line" data-a="login" type="button">Agent login</button>'}</div></div>
-    <aside class="lp-panel" aria-label="Search hotels"><div class="lp-panel-h"><span>Hotels</span><em>${ME.user ? 'Signed in' : 'Sign in to view rates'}</em></div><div class="lp-routes-chips">${chips}</div><a class="lp-panel-f" href="#/search">View hotels ${ic('arrow', 'sm')}</a></aside></div>
+    </div>
     <div class="lp-ticker" aria-hidden="true"><div>${ticker}</div></div></section>
+  <section class="hs" aria-label="Find hotels"><form id="hs-f"><label>City<select id="hs-c"><option>Makkah</option><option>Madinah</option></select></label><label>Hotel name<input id="hs-n" placeholder="Any hotel"></label><label>Check in<input id="hs-i" type="date" value="${H.cin}"></label><label>Check out<input id="hs-o" type="date" value="${H.cout}"></label><label>Adults<input id="hs-a" type="number" min="1" max="20" value="${H.ad}"></label><button class="hs-go">Search hotels</button></form></section>
+  <section class="hl"><h2>Our hotels</h2><div class="hl-tabs">${['All','Makkah','Madinah'].map((c,i)=>`<button type="button" data-hl="${c}" class="${i?'':'on'}">${c}</button>`).join('')}</div><div class="hl-grid" id="hl" aria-live="polite">Loading hotels…</div></section>
   <section class="sec deps lp-dark" id="deps" hidden></section>
   <section class="sec lp-dark" id="tp-orders" hidden></section>
   <section class="sec promos lp-dark" id="promos" hidden></section>
@@ -412,7 +414,22 @@ function viewHome() {
   <section class="sec lp-faq" aria-labelledby="lp-h2e"><div class="lp-head"><span class="lp-k">FAQ</span><h2 id="lp-h2e">Frequently asked questions.</h2><p class="lead">Anything else? Our desk answers the same day.</p></div><div class="faqs">${FAQ.map(f => `<details><summary>${esc(f[0])}</summary><p>${esc(f[1])}</p></details>`).join('')}</div></section>
   <section class="help" aria-labelledby="helph"><div class="helpin"><div><h2 id="helph">Talk to a real person</h2><p>Our desk answers Umrah, hotel and visa questions the same day.</p></div><div class="helpb"><button class="pill blue" type="button" data-open-chat>${ic('chat')}Live chat</button>${(ME.company.whatsapp || '+92 313 693 5568') ? `<a class="pill wa" href="https://wa.me/${esc(String(ME.company.whatsapp || '+92 313 693 5568').replace(/\D/g, ''))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<a class="pill white2" href="tel:${esc(String(ME.company.phone || '+92 313 693 5568').replace(/[^\d+]/g, ''))}">Call us</a></div></div></section>
   <div class="cta"><div><h2>Ready to book with agent rates?</h2><p>Apply once with your CNIC and company details. We will email you when your account is active.</p></div><div class="acts"><a class="pill white" href="#/signup" style="height:50px">Apply as a travel agent</a>${ME.user ? '' : '<button class="pill ghost" data-a="login" style="height:50px">I already have an account</button>'}</div></div>`;
-  loadPromos(); loadDepartures(); loadTravelportOrders();
+  loadPromos(); loadDepartures(); loadTravelportOrders(); homeHotels();
+}
+
+async function homeHotels() {
+  const f = $('#hs-f');
+  f.onsubmit = e => { e.preventDefault(); Object.assign(H, { city: $('#hs-c').value, hotelName: $('#hs-n').value.trim(), cin: $('#hs-i').value, cout: $('#hs-o').value, ad: +$('#hs-a').value || 2 }); location.hash = '#/search'; };
+  let all = [];
+  try { all = (await api('/api/public/inventory')).hotels || []; } catch { const b = $('#hl'); if (b) b.textContent = 'Hotels could not be loaded. Refresh the page to try again.'; return; }
+  const draw = city => {
+    const b = $('#hl'); if (!b) return;
+    const list = all.filter(h => city === 'All' || h.city === city);
+    b.innerHTML = list.map(h => `<article><img src="${esc(h.img || '/media/photos/' + (h.city === 'Madinah' ? 'madinah-masjid-nabawi-day' : 'makkah-haram-aerial') + '-960.webp')}" alt="" loading="lazy"><div><h3>${esc(h.name)}</h3><p>${esc([h.city, h.area].filter(Boolean).join(', '))}</p><p>${h.stars ? '★'.repeat(Math.min(5, +h.stars || 0)) : ''} ${h.dist ? esc(String(h.dist)) + (/^\d+$/.test(h.dist) ? ' m' : '') + ' from Haram' : ''}</p><p>${(h.rooms || []).map(r => esc(r.type || r.name || '')).filter(Boolean).join(', ')}</p><button type="button" data-h="${esc(h.name)}" data-c="${esc(h.city)}">Check rates</button></div></article>`).join('') || '<p>No hotels are listed here yet. Contact our desk for a quote.</p>';
+    b.querySelectorAll('[data-h]').forEach(x => x.onclick = () => { Object.assign(H, { city: x.dataset.c, hotelName: x.dataset.h }); location.hash = '#/search'; });
+  };
+  document.querySelectorAll('[data-hl]').forEach(t => t.onclick = () => { document.querySelectorAll('[data-hl]').forEach(x => x.classList.toggle('on', x === t)); draw(t.dataset.hl); });
+  draw('All');
 }
 async function loadTravelportOrders() {
   const el = $('#tp-orders'); if (!el || !ME.user || ME.user.role !== 'agent') return;
